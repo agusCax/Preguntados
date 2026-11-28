@@ -310,6 +310,46 @@
             display: none;
         }
 
+        /* ---------- Música de fondo ---------- */
+        .musica {
+            position: fixed;
+            left: max(12px, env(safe-area-inset-left, 0px));
+            bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+            background-color: rgba(255, 255, 255, 0.85);
+            border-radius: var(--radius-full);
+            box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18);
+        }
+
+        .musica__btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            font-size: 1.2rem;
+            background-color: var(--color-white);
+            border: 2px solid var(--color-ink-soft);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .musica__volumen {
+            width: 90px;
+            accent-color: var(--color-primary);
+            cursor: pointer;
+        }
+
+        @media (max-width: 420px) {
+            .musica__volumen {
+                width: 70px;
+            }
+        }
+
         /* ---------- Modales (rendición - Cerebrito Cartoon) ---------- */
         .rep-modal {
             position: fixed;
@@ -670,6 +710,82 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && !modal.hidden) cerrar();
         });
+    })();
+</script>
+<!-- Música de fondo: solo existe en la pantalla de pregunta, así que al terminar la partida se corta sola -->
+<audio id="musica" src="{{base_url}}/public/sounds/musica_fondo.mp3" loop preload="auto"></audio>
+<div class="musica">
+    <button type="button" class="musica__btn" id="musica-btn" aria-label="Apagar música" title="Apagar música">🔊</button>
+    <input type="range" class="musica__volumen" id="musica-volumen" min="0" max="1" step="0.05" aria-label="Volumen de la música">
+</div>
+
+<script>
+    // La música sigue entre preguntas: se guarda volumen, silencio y segundo actual para retomar en la página siguiente
+    (function () {
+        const audio = document.getElementById('musica');
+        const btn = document.getElementById('musica-btn');
+        const volumen = document.getElementById('musica-volumen');
+        const CLAVE = 'cerebritoMusica';
+        let estado = { volumen: 0.3, silencio: false, segundo: 0 };
+
+        try {
+            Object.assign(estado, JSON.parse(localStorage.getItem(CLAVE)) || {});
+        } catch (e) {}
+
+        function guardar() {
+            estado.segundo = audio.currentTime || 0;
+            try {
+                localStorage.setItem(CLAVE, JSON.stringify(estado));
+            } catch (e) {}
+        }
+
+        function mostrar() {
+            const apagada = estado.silencio || audio.paused;
+            audio.muted = estado.silencio;
+            audio.volume = estado.volumen;
+            volumen.value = estado.volumen;
+            btn.textContent = apagada ? '🔇' : '🔊';
+            btn.setAttribute('aria-label', apagada ? 'Encender música' : 'Apagar música');
+            btn.title = btn.getAttribute('aria-label');
+        }
+
+        function reproducir() {
+            // el navegador puede bloquear el audio automático: en ese caso queda el botón para activarlo
+            audio.play().then(mostrar).catch(mostrar);
+        }
+
+        audio.addEventListener('loadedmetadata', function () {
+            if (estado.segundo > 0 && estado.segundo < audio.duration) {
+                audio.currentTime = estado.segundo;
+            }
+        });
+
+        btn.addEventListener('click', function () {
+            if (audio.paused) {
+                estado.silencio = false;
+                reproducir();
+            } else {
+                estado.silencio = !estado.silencio;
+            }
+            mostrar();
+            guardar();
+        });
+
+        volumen.addEventListener('input', function () {
+            estado.volumen = Number(volumen.value);
+            estado.silencio = estado.volumen === 0;
+            mostrar();
+            if (audio.paused) {
+                reproducir();
+            }
+            guardar();
+        });
+
+        setInterval(guardar, 1000);
+        window.addEventListener('pagehide', guardar);
+
+        mostrar();
+        reproducir();
     })();
 </script>
 {{#sonido}}
