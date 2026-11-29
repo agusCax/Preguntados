@@ -2,7 +2,6 @@
 
 namespace app\controller;
 
-use app\enum\Rol;
 use Request;
 
 class InicioController
@@ -18,35 +17,22 @@ class InicioController
 
     public function show()
     {
-
-        //DECIDE QUÉ MOSTRAR SEGÚN QUIEN SOS
-
-
         $usuario = $_SESSION['usuario'] ?? null;
-        $rol = $_SESSION['rol'] ?? null;
 
-        if(! isset($usuario)){
+        // Sin sesión: pantalla de bienvenida
+        if (!isset($usuario)) {
             $this->render->renderiza("bienvenida", [], false);
+            return;
         }
 
-        switch ($rol) {
-            case Rol::Jugador->name: //SI SOS JUGADOR, MUESTRA EL PODIO (3 MEJORES)
-                $data['nombre_usuario'] = $usuario;
-    
-                $top = $this->model->getTopUsuarios();
-                $data['hayPodio'] = !empty($top);
-                $data['podio'] = $this->armarPodio($top);
-                $this->render->renderiza("inicio", $data);
-                break;
-    
-            case Rol::Editor->name: //SI SOS EDITOR TE REDIRIGE AL EDITOR SHOW
-                header('Location: ' . BASE_URL . '/editor/show');
-                break;
-    
-            case Rol::Administrador->name: // SI SOS ADMINISTRADOR TE REDIRIGE AL ADMINISTRADOR SHOW
-                header('Location: ' . BASE_URL . '/administrador/show');
-                break;
-        }
+        // Los editores y administradores no llegan acá: AccessControl los manda a su panel.
+        // Acá solo queda el jugador, que ve el podio (los 3 mejores)
+        $data['nombre_usuario'] = $usuario;
+
+        $top = $this->model->getTopUsuarios();
+        $data['hayPodio'] = !empty($top);
+        $data['podio'] = $this->armarPodio($top);
+        $this->render->renderiza("inicio", $data);
     }
 
     private function armarPodio($top)

@@ -23,6 +23,12 @@ class AccessControl
         'reporte' => ['todo' => ['Administrador']],
     ];
 
+    // A dónde se manda a cada rol cuando entra al inicio (el jugador se queda en el inicio)
+    private const INICIO_POR_ROL = [
+        'Editor'        => '/editor/show',
+        'Administrador' => '/administrador/show',
+    ];
+
     public function __construct($render)
     {
         $this->render = $render;
@@ -34,6 +40,11 @@ class AccessControl
         $metodoMinuscula = strtolower($metodo);
 
         $rol= $this->obtenerRolActual();
+
+        // Si un editor o un administrador entra al inicio, va directo a su panel
+        if ($controladorMinuscula === 'inicio' && isset(self::INICIO_POR_ROL[$rol])) {
+            Redirect::to(BASE_URL . self::INICIO_POR_ROL[$rol]);
+        }
 
         $regla = $this->buscarRegla($controladorMinuscula, $metodoMinuscula);
 
