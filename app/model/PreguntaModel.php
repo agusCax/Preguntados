@@ -338,17 +338,26 @@ class PreguntaModel
 
     public function obtenerCategoriasActivas()
     {
-        //BUSCA LA CATEGORIA
-        $categoria = $this->database->queryOne("SELECT id FROM categorias WHERE nombre = :nombre", [':nombre' => $categoria]);
+        //BUSCA LAS CATEGORIAS
+        return $this->database->queryAll(
+            "SELECT id, nombre, icono 
+            FROM categorias 
+            WHERE activa = 1 
+            ORDER BY id"
+        );
+    }
 
+    public function registrarPropuesta($idUsuario, $categoriaId, $pregunta, $respuestas, $respuestaCorrecta)
+    {
         //INSERTA LA PREGUNTA COMO "PENDIENTE"
         $this->database->execute(
-            "INSERT INTO preguntas 
-            (categoria_id, texto, estado) 
-            VALUES (:categoria_id, :texto, :estado)", 
-            [':categoria_id' => (int) $categoria['id'],
-            ':texto' => $pregunta,
-            ':estado' => EstadoPregunta::Pendiente->value]
+            "INSERT INTO preguntas (categoria_id, texto, estado)
+            VALUES (:categoria_id, :texto, :estado)",
+            [
+                ':categoria_id' => (int) $categoriaId,
+                ':texto'        => $pregunta,
+                ':estado'       => EstadoPregunta::Pendiente->value
+            ]
         );
 
         $idPregunta = (int) $this->database->lastInsertId();
@@ -356,10 +365,13 @@ class PreguntaModel
         //TAMBIEN INSERTA SUS 4 RESPUESTAS Y MUESTRA LA CORRECTA
         foreach (array_values($respuestas) as $indice => $respuesta) {
             $this->database->execute(
-                "INSERT INTO respuestas (pregunta_id, texto, es_correcta) VALUES (:pregunta_id, :texto, :es_correcta)",
-                [':pregunta_id' => $idPregunta,
-                    ':texto' => $respuesta,
-                    ':es_correcta' => $indice === (int) $respuestaCorrecta ? 1 : 0]
+                "INSERT INTO respuestas (pregunta_id, texto, es_correcta)
+                VALUES (:pregunta_id, :texto, :es_correcta)",
+                [
+                    ':pregunta_id'  => $idPregunta,
+                    ':texto'        => $respuesta,
+                    ':es_correcta'  => $indice === (int) $respuestaCorrecta ? 1 : 0
+                ]
             );
         }
 
