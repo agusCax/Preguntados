@@ -14,9 +14,6 @@ class PerfilController {
     }
 
     public function show() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
         $userId = $_SESSION['usuario_id'] ?? null;
         $data = $this->perfilModel->obtenerDatosUsuario($userId);
         $data['esPropietario']  = true;
@@ -24,18 +21,12 @@ class PerfilController {
     }
 
     public function editar() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
         $userId = $_SESSION['usuario_id'] ?? null;
         $data = $this->perfilModel->obtenerDatosUsuario($userId);
         $this->renderer->renderiza("editarPerfil", $data); // <--- Solo "editarPerfil"
     }
 
     public function actualizar() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
         $userId = $_SESSION['usuario_id'] ?? null;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -56,11 +47,11 @@ class PerfilController {
     //QR
     public function compartir() {
         $userId = $_SESSION['usuario_id'] ?? null;
-        
+
         $urlQr = $this->perfilModel->obtenerRutaImagenQr($userId);
         $data = ['urlQr' => $urlQr];
 
-        $this->renderer->renderiza("compartirPerfil", $data); 
+        $this->renderer->renderiza("compartirPerfil", $data);
     }
 
     public function showUsuario() {
@@ -73,7 +64,7 @@ class PerfilController {
             $this->renderer->renderiza('perfil', $data);
             return;
         }
-        
+
         $data = $this->perfilModel->obtenerDatosUsuario($usuarioAMostrar);
 
         if($data === null){
@@ -84,7 +75,7 @@ class PerfilController {
 
         $data['esPropietario'] = (int) $usuarioLogueado === (int) $usuarioAMostrar ? true : false;
 
-        $this->renderer->renderiza("perfil", $data); 
+        $this->renderer->renderiza("perfil", $data);
     }
 
     public function subirFoto() {
