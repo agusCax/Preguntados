@@ -17,12 +17,23 @@ class LoginModel
     {
         $passwordHash = md5($password);
 
-        // A propósito sin prepared statements: lo arreglamos en la clase de refactor
-        $sql = "SELECT id, nombre_usuario, estado, rol_id FROM usuarios WHERE nombre_usuario = '$usuario' AND password = '$passwordHash'";
+        // :usuario y :password son "huecos": la consulta se manda sola y los datos
+        // que escribió la persona se completan aparte, así nunca se leen como SQL
+        $sql = "SELECT id, nombre_usuario, estado, rol_id
+                FROM usuarios
+                WHERE nombre_usuario = :usuario AND password = :password";
 
-        $userData = $this->database->queryOne($sql);
+        $userData = $this->database->queryOne($sql, [
+            ':usuario' => $usuario,
+            ':password' => $passwordHash
+        ]);
 
-        if($userData['estado'] === 0) {
+        // Si no hay ningún usuario con esos datos, el login falla
+        if ($userData === null) {
+            return null;
+        }
+
+        if ((int)$userData['estado'] === 0) {
             return 'inactivo';
         }
 
