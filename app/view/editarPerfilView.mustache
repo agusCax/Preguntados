@@ -1,4 +1,6 @@
 <style>
+    @import url("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
+
     body {
         background-color: var(--color-cream, #fff8e8);
     }
@@ -268,6 +270,33 @@
         cursor: not-allowed;
     }
 
+    .ep__map {
+        width: 100%;
+        height: 260px;
+        overflow: hidden;
+        background-color: var(--color-white, #ffffff);
+        border: 2.5px solid var(--ep-ink);
+        border-radius: 1rem;
+        box-shadow: 0 3px 0 var(--ep-ink);
+    }
+
+    .ep__hint {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--ep-muted);
+    }
+
+    .ep__error {
+        margin: 1rem 1.25rem 0;
+        padding: 0.8rem 1rem;
+        color: #991b1b;
+        background-color: #fee2e2;
+        border: 2px solid #991b1b;
+        border-radius: 0.9rem;
+        font-weight: 800;
+    }
+
     .ep__count {
         font-family: var(--font-ui, "Outfit", system-ui, sans-serif);
         font-size: 0.85rem;
@@ -328,6 +357,10 @@
             </a>
             <button type="submit" class="ep__save" id="ep-save">Guardar</button>
         </div>
+
+        {{#errorUbicacion}}
+            <p class="ep__error" role="alert">{{errorUbicacion}}</p>
+        {{/errorUbicacion}}
 
         <!-- Portada y avatar -->
         <div class="ep__media">
@@ -393,21 +426,169 @@
 
             <div class="ep__field">
                 <div class="ep__label-row">
-                    <label class="ep__label" for="ep-ubicacion">Ubicación</label>
+                    <label class="ep__label" for="pais">País</label>
                 </div>
-                <input class="ep__input" type="text" id="ep-ubicacion" name="ubicacion" value="{{ubicacion}}" autocomplete="country-name">
+                <input class="ep__input" type="text" id="pais" name="ubicacion" value="{{ubicacion}}" readonly autocomplete="country-name">
             </div>
+
+            <div class="ep__field">
+                <div class="ep__label-row">
+                    <label class="ep__label" for="ciudad">Ciudad</label>
+                </div>
+                <input class="ep__input" type="text" id="ciudad" name="ciudad" value="{{ciudad}}" readonly autocomplete="address-level2">
+            </div>
+
+            <div class="ep__field">
+                <label class="ep__label" for="map">Elegí tu ubicación en el mapa</label>
+                <div
+                        id="map"
+                        class="ep__map"
+                        data-latitude="{{latitud}}"
+                        data-longitude="{{longitud}}"
+                        role="application"
+                        aria-label="Mapa para elegir tu ubicación"
+                ></div>
+                <p class="ep__hint" id="map-status" aria-live="polite"></p>
+            </div>
+
+            <input type="hidden" id="latitud" name="latitud" value="{{latitud}}">
+            <input type="hidden" id="longitud" name="longitud" value="{{longitud}}">
         </div>
 
     </form>
 </main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    (function () {
+        const form = document.getElementById('ep-form');
+        const mapaDiv = document.getElementById('map');
+        const estado = document.getElementById('map-status');
+        const pais = document.getElementById('pais');
+        const ciudad = document.getElementById('ciudad');
+        const latitud = document.getElementById('latitud');
+        const longitud = document.getElementById('longitud');
+
+        function coordenadasValidas() {
+            const lat = Number(latitud.value);
+            const lng = Number(longitud.value);
+
+            return latitud.value !== '' &&
+                    longitud.value !== '' &&
+                    Number.isFinite(lat) &&
+                    Number.isFinite(lng) &&
+                    lat >= -90 && lat <= 90 &&
+                    lng >= -180 && lng <= 180;
+        }
+
+        function notificarCambio() {
+            [pais, ciudad, latitud, longitud].forEach(function (campo) {
+                campo.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        }
+
+        form.addEventListener('submit', function (e) {
+            if (!pais.value || !ciudad.value || !coordenadasValidas()) {
+                e.preventDefault();
+                estado.textContent = 'Elegí una ciudad y un país tocando el mapa.';
+                mapaDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+
+        if (!window.L) {
+            estado.textContent = 'No se pudo cargar el mapa. Revisá tu conexión.';
+            return;
+        }
+
+        const latInicial = Number(mapaDiv.dataset.latitude);
+        const lngInicial = Number(mapaDiv.dataset.longitude);
+        const hayCoordenadasIniciales = mapaDiv.dataset.latitude !== '' &&
+                mapaDiv.dataset.longitude !== '' &&
+                Number.isFinite(latInicial) &&
+                Number.isFinite(lngInicial) &&
+                latInicial >= -90 && latInicial <= 90 &&
+                lngInicial >= -180 && lngInicial <= 180;
+        const centro = hayCoordenadasIniciales ? [latInicial, lngInicial] : [-25, -60];
+        const mapa = L.map(mapaDiv).setView(centro, hayCoordenadasIniciales ? 13 : 3);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(mapa);
+
+        let marcador = hayCoordenadasIniciales ? L.marker(centro).addTo(mapa) : null;
+        let ultimoPedido = 0;
+        const ubicacionActual = [ciudad.value, pais.value].filter(Boolean).join(', ');
+        estado.textContent = ubicacionActual
+                ? 'Ubicación actual: ' + ubicacionActual + '. Tocá el mapa para cambiarla.'
+                : 'Tocá el mapa para elegir tu ubicación.';
+
+        mapa.on('click', function (e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+
+            if (marcador) {
+                marcador.setLatLng(e.latlng);
+            } else {
+                marcador = L.marker(e.latlng).addTo(mapa);
+            }
+
+            pais.value = '';
+            ciudad.value = '';
+            latitud.value = '';
+            longitud.value = '';
+            notificarCambio();
+
+            estado.textContent = 'Buscando ubicación…';
+            const pedido = ++ultimoPedido;
+            const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1' +
+                    '&accept-language=es&lat=' + lat + '&lon=' + lng;
+
+            fetch(url)
+                    .then(function (respuesta) {
+                        if (!respuesta.ok) {
+                            throw new Error('Respuesta inválida');
+                        }
+                        return respuesta.json();
+                    })
+                    .then(function (datos) {
+                        if (pedido !== ultimoPedido) {
+                            return;
+                        }
+
+                        const direccion = datos.address || {};
+                        const nombrePais = direccion.country || '';
+                        const nombreCiudad = direccion.city || direccion.town || direccion.village ||
+                                direccion.municipality || direccion.county || direccion.state || '';
+
+                        if (!nombrePais || !nombreCiudad) {
+                            estado.textContent = 'No encontramos una ciudad y un país en ese punto. Probá con otro.';
+                            return;
+                        }
+
+                        pais.value = nombrePais;
+                        ciudad.value = nombreCiudad;
+                        latitud.value = lat.toFixed(6);
+                        longitud.value = lng.toFixed(6);
+                        notificarCambio();
+                        estado.textContent = 'Ubicación elegida: ' + nombreCiudad + ', ' + nombrePais;
+                    })
+                    .catch(function () {
+                        if (pedido !== ultimoPedido) {
+                            return;
+                        }
+                        estado.textContent = 'No pudimos obtener la ubicación. Probá de nuevo.';
+                    });
+        });
+    })();
+</script>
 
 <script>
     // Contadores de caracteres y "Guardar" activo solo si hubo cambios
     (function () {
         var form = document.getElementById('ep-form');
         var guardar = document.getElementById('ep-save');
-        var campos = form.querySelectorAll('.ep__input');
+        var campos = form.querySelectorAll('.ep__input, #latitud, #longitud');
         var iniciales = {};
 
         function actualizarContador(campo) {

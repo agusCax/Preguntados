@@ -140,19 +140,26 @@ class PerfilModel {
             "UPDATE usuarios 
                 SET nombre_usuario = :nombreUsuario,
                     nombre_1 = :nombreNuevo,
-                        pais = :paisNuevo,
-                        bio = :bioNuevo
+                    pais = :paisNuevo,
+                    ciudad = :ciudadNueva,
+                    latitud = :latitud,
+                    longitud = :longitud,
+                    bio = :bioNuevo
                         WHERE id = :id",
             [
-            ':nombreUsuario' => $datos['usuario'] ?? '',
-                   ':nombreNuevo' => $datos['nombre'] ?? '',
-                         ':paisNuevo' => $datos['ubicacion'] ?? '',
-                                 ':bioNuevo' => $datos['bio'] ?? '',
-                                      ':id' => $userId
-                                                                        ]
-                                                                    );
-                                                                    return true;
-                                                                }
+                ':nombreUsuario' => $datos['usuario'] ?? '',
+                ':nombreNuevo' => $datos['nombre'] ?? '',
+                ':paisNuevo' => $datos['ubicacion'] ?? '',
+                ':ciudadNueva' => $datos['ciudad'] ?? '',
+                ':latitud' => $datos['latitud'] ?? null,
+                ':longitud' => $datos['longitud'] ?? null,
+                ':bioNuevo' => $datos['bio'] ?? '',
+                ':id' => $userId
+            ]
+        );
+
+        return true;
+    }
 
     public function guardarFotoPerfil($userId, $ruta) {
         return $this->db->execute(
