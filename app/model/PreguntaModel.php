@@ -28,6 +28,7 @@ class PreguntaModel
             [':usuario_id' => $idUsuario]
         );
 
+        //DEVULVE EL ID DE LA PARTIDA
         return (int)$this->database->lastInsertId();
     }
 
@@ -37,6 +38,7 @@ class PreguntaModel
             "UPDATE partidas
         SET estado = 'terminada', puntaje = :puntaje, resultado = :resultado, fecha_fin = NOW()
         WHERE id = :id",
+            //Guarda puntaje, resultado y fecha de fin.
             [':puntaje' => $puntaje, ':resultado' => $resultado, ':id' => $idPartida]
         );
     }
@@ -59,7 +61,7 @@ class PreguntaModel
         } else {
             $idUsuario = $this->obtenerIdUsuarioDePartida($idPartida);
 
-            // 1) Preguntas que el usuario nunca vio, en ninguna partida
+            // 1) SINO, busca las Preguntas que el usuario nunca vio, en ninguna partida
             $candidatas = $this->database->queryAll(
                 "SELECT p.id
                 FROM preguntas p
@@ -93,17 +95,20 @@ class PreguntaModel
             }
 
             if (!$candidatas) {
-                return null; // no quedan preguntas
+                return null; // no quedan preguntas, null
             }
 
+            //SINO, ELIGE LA PREGUNTA SEGÚN EL NIVEL DEL JUGADOR
             $idPregunta = $this->elegirPreguntaSegunNivel($candidatas, $idUsuario);
 
+            //LO ANOTA EN PARTIDA_PREGUNTAS
             $this->database->execute(
                 "INSERT INTO partida_preguntas (partida_id, pregunta_id) VALUES (:partida_id, :pregunta_id)",
                 [':partida_id' => $idPartida, ':pregunta_id' => $idPregunta]
             );
         }
 
+        //PREPARA LA PREGUNTA A DEVOLVER: TEXTO, NOMBRE, CATEGORIA, COLOR E ICONO
         $pregunta = $this->database->queryOne(
             "SELECT p.id, p.texto, c.nombre AS categoria, c.color, c.icono
             FROM preguntas p
@@ -117,6 +122,7 @@ class PreguntaModel
             [':id' => $idPregunta]
         );
 
+        //DEVUELVE LA PREGUNTA
         return $pregunta;
     }
 
@@ -128,6 +134,7 @@ class PreguntaModel
             [':id' => $idRespuesta, ':pregunta_id' => $idPregunta]
         );
 
+        //VERIFICA SI ES CORRECTA, TRUE O FALSE
         $esCorrecta = $opcion ? (bool)$opcion['es_correcta'] : false;
 
         $this->database->execute(
@@ -167,7 +174,7 @@ class PreguntaModel
     }
 
 
-    // % de veces que se respondió bien la pregunta (50 si es nueva y nadie la respondió)
+    // Porcentaje de veces que se respondió bien la pregunta (50 si es nueva y nadie la respondió)
     public function obtenerPorcentajePreguntaCorrecta($idPregunta)
     {
         $sql = $this->database->queryOne(
@@ -186,9 +193,6 @@ class PreguntaModel
 
         return round(($totalCorrectas / $totalIntentos) * 100, 2);
     }
-
-    //SEGUIR HACIENDO ESTA FUNCION
-    // agus dijo que se puede hacer totalpartidasganadas(=10 puntos/totalpartidas)
 
     // Clasifica la pregunta: Facil (>= 70%), Dificil (<= 30%) o Regular
     public function obtenerDificultadPregunta($idPregunta)
@@ -233,10 +237,11 @@ class PreguntaModel
         return round(((int)$datos['correctas'] / $total) * 100, 2);
     }
 
-    // Jugador que acierta mucho recibe preguntas difíciles; el que acierta poco recibe fáciles.
+    // Jugador que acierta mucho (usa el metodo anterior para esto) recibe preguntas difíciles;
+    // el que acierta poco recibe fáciles.
     private function elegirPreguntaSegunNivel($candidatas, $idUsuario)
     {
-        $nivel = $this->obtenerNivelDelJugador($idUsuario);
+        $nivel = $this->obtenerNivelDelJugador($idUsuario); //metodo anterior = nivel
 
         $dificultadBuscada = match (true) {
             $nivel >= 70.00 => 'Dificil',
@@ -286,6 +291,9 @@ class PreguntaModel
     }
 
     public function registrarReporte($idPregunta, $idUsuario, $motivo, $descripcion=null){
+
+        // cambia la pregunta de "activa" a "reportada" y guarda el reporte.
+
         $preguntasModificadas = $this->database->execute(
             "UPDATE preguntas p
             SET p.estado = :estadoNuevo
@@ -330,22 +338,22 @@ class PreguntaModel
 
     public function obtenerCategoriasActivas()
     {
-        return $this->database->queryAll(
-            "SELECT id, nombre, icono FROM categorias WHERE activa = 1 ORDER BY id"
-        );
-    }
+        //BUSCA LA CATEGORIA
+        $categoria = $this->database->queryOne("SELECT id FROM categorias WHERE nombre = :nombre", [':nombre' => $categoria]);
 
-    public function registrarPropuesta($idUsuario, $categoriaId, $pregunta, $respuestas, $respuestaCorrecta)
-    {
+        //INSERTA LA PREGUNTA COMO "PENDIENTE"
         $this->database->execute(
-            "INSERT INTO preguntas (categoria_id, texto, estado) VALUES (:categoria_id, :texto, :estado)",
-            [':categoria_id' => (int) $categoriaId,
-                ':texto' => $pregunta,
-                ':estado' => EstadoPregunta::Pendiente->value]
+            "INSERT INTO preguntas 
+            (categoria_id, texto, estado) 
+            VALUES (:categoria_id, :texto, :estado)", 
+            [':categoria_id' => (int) $categoria['id'],
+            ':texto' => $pregunta,
+            ':estado' => EstadoPregunta::Pendiente->value]
         );
 
         $idPregunta = (int) $this->database->lastInsertId();
 
+        //TAMBIEN INSERTA SUS 4 RESPUESTAS Y MUESTRA LA CORRECTA
         foreach (array_values($respuestas) as $indice => $respuesta) {
             $this->database->execute(
                 "INSERT INTO respuestas (pregunta_id, texto, es_correcta) VALUES (:pregunta_id, :texto, :es_correcta)",
@@ -354,6 +362,8 @@ class PreguntaModel
                     ':es_correcta' => $indice === (int) $respuestaCorrecta ? 1 : 0]
             );
         }
+
+        //SE APRUEBA EN EL EDITOR
 
         return $idPregunta;
     }
