@@ -29,7 +29,7 @@ class PreguntaController
 
     public function show()
     {
-        // Si no hay partida en curso, se crea una en la base y se guarda su id (INT)
+        // Si no hay partida en curso, se crea una en la base y se guarda su id (INT). Contadores en cero
         if (!isset($_SESSION['partida_activa'])) {
             unset($_SESSION['partida_finalizada']);
             $_SESSION['partida_activa'] = $this->preguntaModel->crearPartida($_SESSION['usuario_id']);
@@ -47,14 +47,18 @@ class PreguntaController
         unset($_SESSION['efecto']);
 
         $idPartida = $_SESSION['partida_activa'];
-        // Al completar cada etapa se ofrece retirarse o seguir (antes de entregar otra pregunta)
+
+
+        // Al completar cada etapa se ofrece retirarse o seguir (CHECKPOINT) (antes de entregar otra pregunta)
         if (!empty($_SESSION['checkpoint'])) {
             $this->mostrarEtapa();
         }
         $preguntasRespondidas = $this->preguntaModel->obtenerPreguntasRespondidas($idPartida);
 
+        //Le pide una pregunta al modelo
         $pregunta = $this->preguntaModel->obtenerPreguntaParaPartida($idPartida);
 
+        //Si no quedan, gana la partida.
         if (!$pregunta) {
             if (!$pregunta) {
                 // No quedan preguntas: se cierra la partida con el puntaje actual
@@ -66,10 +70,10 @@ class PreguntaController
             }
         }
 
-        // Se guarda el inicio solo si la pregunta es nueva, para que recargar (F5) no reinicie el tiempo
+        //Si la pregunta es nueva, anota la hora de inicio en la sesión (si recargás la página, el tiempo no se reinicia).
         if (($_SESSION['pregunta_actual'] ?? null) != $pregunta['id']) {
             $_SESSION['pregunta_actual'] = $pregunta['id'];
-            $_SESSION['inicio_pregunta'] = time();
+            $_SESSION['inicio_pregunta'] = time(); //HORA (ES UN NÚMERO GRANDE)
         }
 
         $segundos_usados = time() - $_SESSION['inicio_pregunta'];
@@ -85,6 +89,7 @@ class PreguntaController
             );
         }
 
+        //Arma las opciones con letras A, B, C, D
         $letras = ['A', 'B', 'C', 'D'];
         $respuestasFormateadas = [];
         foreach ($pregunta['opciones'] as $index => $opcion) {
@@ -98,6 +103,7 @@ class PreguntaController
         // Racha de respuestas correctas hacia el bono (para la barra de la pantalla)
         $racha = $_SESSION['contadorCorrectas'] ?? 0;
 
+        // y muestra la pantalla con todos los datos (puntaje, tiempo, racha...)
         $datos = [
             'pantalla_pregunta'   => true,
             'categoria_color'    => $pregunta['color'] ?? '#0284c7',
@@ -121,7 +127,9 @@ class PreguntaController
 
     public function responder()
     {
+        //se ejecuta cuando elegís una opción.
 
+        //NO HAY PARTIDA, LOGIN
         if (!isset($_SESSION['partida_activa'])) {
             Redirect::to(BASE_URL . '/login/show');
             exit();
@@ -139,6 +147,7 @@ class PreguntaController
             exit();
         }
 
+        //Valida el tiempo en el servidor: si pasaron más de 30 segundos o no elegiste nada, registra tiempo agotado y termina.
         if ($tiempoAgotado || !$idRespuesta) {
             $this->preguntaModel->registrarTiempoAgotado($idPartida, $idPregunta);
             $this->terminarPartida(
@@ -148,6 +157,7 @@ class PreguntaController
             );
         }
 
+        //Le pide al modelo que registre la respuesta y diga si es correcta.
         $esCorrecta = $this->preguntaModel->registrarRespuesta($idPartida, $idPregunta, $idRespuesta);
 
         if ($esCorrecta) {
@@ -164,6 +174,7 @@ class PreguntaController
             }
             $_SESSION['correctasPartida'] = ($_SESSION['correctasPartida'] ?? 0) + 1;
 
+            //SI SUPERA EL MAXIMO DE PREGUNTAS X PARTIDA, GANA
             if ($_SESSION['correctasPartida'] >= self::MAX_PREGUNTAS_POR_PARTIDA) {
                 $this->terminarPartida(
                     '¡Ganaste la partida!',
@@ -172,11 +183,14 @@ class PreguntaController
                 );
             }
 
+            // Si llega a un múltiplo de 10, activa el checkpoint (etapa)
             if ($_SESSION['correctasPartida'] % self::PREGUNTAS_POR_ETAPA === 0) {
                 $_SESSION['checkpoint'] = true;
             }
             Redirect::to(BASE_URL . '/pregunta/show');
         } else {
+
+            //SINO, PIERDE PUNTOS DE PENALIZACION, SIN BAJAR DE 0
             $penalizacion = $this->penalizacionIncorrectas($idPregunta);
             $_SESSION['puntaje'] = max(0, ($_SESSION['puntaje'] ?? 0) - $penalizacion);
 
@@ -212,6 +226,8 @@ class PreguntaController
 
     private function terminarPartida($titulo, $mensaje, $tipoResultado, $mensajePenalizacion = '')
     {
+        // cierra la partida. Guarda el puntaje y el resultado
+
         $puntaje = $_SESSION['puntaje'] ?? 0;
         $correctas = $_SESSION['correctasPartida'] ?? 0;
         $idPartidaTerminada = $_SESSION['partida_activa'] ?? null;
@@ -226,6 +242,7 @@ class PreguntaController
             $this->preguntaModel->terminarPartida($_SESSION['partida_activa'], $puntaje, $resultado->value);
         }
 
+        //limpia las variables de la partida de la sesión
         unset($_SESSION['partida_activa'], $_SESSION['puntaje'], $_SESSION['pregunta_actual'], $_SESSION['inicio_pregunta'], $_SESSION['contadorCorrectas'], $_SESSION['correctasPartida'], $_SESSION['checkpoint'], $_SESSION['sonido'], $_SESSION['efecto']);
 
         $sonido = ($tipoResultado === 'ganada') ? 'correcta' : 'incorrecta';
@@ -234,6 +251,7 @@ class PreguntaController
         $preguntasPartida = [];
         $preguntaFinal = null;
 
+        //SI HAY PARTIDA TERMINADA, OBTIENE SUS PREGUNTAS
         if ($idPartidaTerminada !== null) {
             $_SESSION['partida_finalizada'] = $idPartidaTerminada;
             $preguntas = $this->preguntaModel->obtenerPreguntasDePartida($idPartidaTerminada);
@@ -255,6 +273,7 @@ class PreguntaController
             }
         }
 
+        //SI NO GANÓ LA PARTIDA Y HAY PREGUNTA FINAL, SE MUESTRAN  RESULTADOS PARA REPORTAR
         $mostrarRespuesta = $tipoResultado !== 'ganada' && $preguntaFinal !== null;
 
         $this->render->renderiza('resultado', [
@@ -265,7 +284,7 @@ class PreguntaController
             'resultado_tipo' => ($tipoResultado === 'rendida') ? 'perdida' : $tipoResultado,
             'puntaje' => $puntaje,
             'penalizacion_mensaje' => $mensajePenalizacion,
-        'gano' => $tipoResultado === 'ganada',
+            'gano' => $tipoResultado === 'ganada',
             'correctas' => $correctas,
             'pregunta_final' => $mostrarRespuesta ? $preguntaFinal['texto'] : null,
             'respuesta_correcta_final' => $mostrarRespuesta ? $preguntaFinal['respuesta_correcta'] : null,
@@ -279,6 +298,7 @@ class PreguntaController
 // Pantalla de etapa completada: retirarse (ganar) o seguir jugando
     private function mostrarEtapa()
     {
+        //la pantalla que aparece cada 10 correctas:
         $this->render->renderiza('resultado', [
             'pantalla_resultado' => true,
             'resultado_tipo' => 'ganada',
@@ -294,6 +314,7 @@ class PreguntaController
 // Solo se puede retirar quien está en una etapa completada
     public function retirarse()
     {
+        //SOLO FUNCIONA CON POST Y EN UNA ETAPA COMPLETADA
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_SESSION['partida_activa']) || empty($_SESSION['checkpoint'])) {
             Redirect::to(BASE_URL . '/pregunta/show');
         }
@@ -307,6 +328,7 @@ class PreguntaController
 
     public function seguir()
     {
+        //BORRA EL CHECKPOINT CON EL UNSET
         unset($_SESSION['checkpoint']);
         Redirect::to(BASE_URL . '/pregunta/show');
     }
@@ -314,10 +336,12 @@ class PreguntaController
     // Rendirse deja la partida en 0 puntos, sin importar cuántos tenía
     public function rendirse()
     {
+        //NECESITO MÉTODO POST Y UNA PARTIDA ACTIVA
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_SESSION['partida_activa'])) {
             Redirect::to(BASE_URL . '/inicio/show');
         }
 
+        //ELIMINA EL PUNTAJE Y TERMINA LA PARTIDA
         $_SESSION['puntaje'] = 0;
 
         $this->terminarPartida(
@@ -328,6 +352,8 @@ class PreguntaController
     }
     public function reportar()
     {
+
+        //  lo usa la pantalla de resultado y responde en formato JSON
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->responderJson(405, false, 'Método no permitido.');
@@ -349,6 +375,7 @@ class PreguntaController
             $this->responderJson(403, false, 'Esa pregunta no se mostró en tu partida.');
         }
 
+        //EL MOTIVO DEBE SER VÁLIDO
         $motivo = $_POST['motivo'] ?? null;
         $descripcion = $_POST['descripcion'] ?? '';
 
@@ -365,6 +392,7 @@ class PreguntaController
             $this->responderJson(400, false, 'Elegí un motivo valido.');
         }
 
+        //LA DESCRIPCION NO DEBE SUPERAR EL MÁXIMO DE CARACTERES
         if (mb_strlen($descripcion, 'UTF-8') > self::MAX_DESCRIPCION_REPORTE) {
             $this->responderJson(400, false, 'La descripción no puede superar los ' . self::MAX_DESCRIPCION_REPORTE . ' caracteres.');
         }
@@ -373,12 +401,15 @@ class PreguntaController
             $descripcion = null;
         }
 
+        //Después le pide al modelo que registre el reporte
         $reportado = $this->preguntaModel->registrarReporte((int) $idPregunta, $_SESSION['usuario_id'], $motivoReporte->value, $descripcion);
 
+        //SI EXISTE UN REPORTE, ERROR 409
         if (!$reportado) {
             $this->responderJson(409, false, 'Esta pregunta ya fue reportada.');
         }
 
+        //REPORTE EXITOSO, CÓDIGO 200
         $this->responderJson(200, true, 'El reporte fue enviado.');
     }
 
@@ -392,56 +423,55 @@ class PreguntaController
     
     public function agregar()
     {
+        $categorias = $this->preguntaModel->obtenerCategoriasActivas();
 
+        //si entrás por GET, muestra el formulario para proponer una pregunta
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            $this->render->renderiza("agregarPregunta", [], true);
+            $this->render->renderiza("agregarPregunta", ['categorias' => $categorias]);
             return;
         }
 
-        $pregunta = trim($_POST['pregunta'] ?? null);
-        $respuestas = $_POST['respuestas'] ?? [];
+        $pregunta = trim((string) ($_POST['pregunta_texto'] ?? ''));
         $respuestaCorrecta = $_POST['respuesta_correcta'] ?? null;
-        $categoria = $_POST['categoria'] ?? null;
+        $categoriaId = $_POST['categoria_id'] ?? null;
+        $respuestasPost = is_array($_POST['respuestas'] ?? null) ? $_POST['respuestas'] : [];
 
-        $this->validarPropuesta($pregunta, $respuestas, $respuestaCorrecta, $categoria);
+        $respuestas = [];
+        for ($i = 0; $i < 4; $i++) {
+            $texto = $respuestasPost[$i]['texto'] ?? '';
+            $respuestas[] = is_string($texto) ? trim($texto) : '';
+        }
+
+        $this->validarPropuesta($pregunta, $respuestas, $respuestaCorrecta, $categoriaId, $categorias);
+
+        $this->preguntaModel->registrarPropuesta($_SESSION['usuario_id'], (int) $categoriaId, $pregunta, $respuestas, $respuestaCorrecta);
         $this->confirmarRegistroPropuesta();
     }
 
-    private function validarPropuesta($pregunta, $respuestas, $respuestaCorrecta, $categoria)
+    private function validarPropuesta($pregunta, $respuestas, $respuestaCorrecta, $categoriaId, $categorias)
     {
+        $idsValidos = array_map('intval', array_column($categorias, 'id'));
 
-        $respuestasValidas = array_filter(
-            $respuestas,
-            fn($respuesta) =>
-            is_string($respuesta) && trim($respuesta) !== ''
-        );
+        $esValida = $pregunta !== '' && mb_strlen($pregunta) <= 500
+            && count($respuestas) === 4
+            && !in_array('', $respuestas, true)
+            && max(array_map('mb_strlen', $respuestas)) <= 255
+            && in_array($respuestaCorrecta, ['0', '1', '2', '3'], true)
+            && in_array((int) $categoriaId, $idsValidos, true);
 
-        if (
-            !isset($pregunta)
-            || count($respuestas) !== 4
-            || count($respuestasValidas) !== 4
-            || !in_array($respuestaCorrecta, ['1', '2', '3', '4'], true)
-            || !isset($categoria)
-        ) {
+        if (!$esValida) {
             $this->render->renderiza("agregarPregunta", [
-                'error' => 'Por favor, completa todos los campos correctamente.',
+                'categorias' => $categorias,
+                'error' => 'Completá todos los campos y elegí una categoría válida.',
                 'pregunta' => $pregunta,
-                'respuestas' => $respuestas,
-            ], true);
+            ]);
             exit();
         }
-
-        $this->preguntaModel->registrarPropuesta(
-            $_SESSION['usuario_id'],
-            $categoria,
-            $pregunta,
-            $respuestas,
-            $respuestaCorrecta
-        );
     }
 
     private function confirmarRegistroPropuesta()
     {
+        //Muestra la confirmacion y los botones de seguir
         $datos = [
             'confirmacion_titulo' => '¡Gracias por registrar tu pregunta!',
             'confirmacion_mensaje' => 'Pronto recibirás noticias sobre tu propuesta.',

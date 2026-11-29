@@ -15,9 +15,7 @@ class PerfilController {
     }
 
     public function show() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        // muestra tu perfil. Marca esPropietario = true para que aparezcan los botones de editar.
         $userId = $_SESSION['usuario_id'] ?? null;
         $data = $this->perfilModel->obtenerDatosUsuario($userId);
         $data['esPropietario'] = true;
@@ -37,9 +35,7 @@ class PerfilController {
     }
 
     public function editar() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        //MUESTRA EL FORMULARIO CON LOS DATOS ACTUALES
         $userId = $_SESSION['usuario_id'] ?? null;
         $data = $this->perfilModel->obtenerDatosUsuario($userId);
         if (Request::get('error') === 'ubicacion') {
@@ -49,11 +45,9 @@ class PerfilController {
     }
 
     public function actualizar() {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
         $userId = $_SESSION['usuario_id'] ?? null;
 
+        // solo actúa si el envío fue POST
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pais = $_POST['ubicacion'] ?? '';
             $ciudad = $_POST['ciudad'] ?? '';
@@ -72,6 +66,7 @@ class PerfilController {
             }
 
             $datos = [
+                //ACTULIZO DATOS
                 'nombre' => $_POST['nombre'] ?? '',
                 'usuario' => $_POST['usuario'] ?? '',
                 'bio' => $_POST['bio'] ?? '',
@@ -81,6 +76,7 @@ class PerfilController {
                 'longitud' => (float) $longitud
             ];
 
+            //EL MODELO LO GUARDA
             $this->perfilModel->actualizarPerfil($userId, $datos);
             $_SESSION['usuario'] = $datos['usuario'];
             Redirect::to(BASE_URL . '/perfil/show');
@@ -90,15 +86,19 @@ class PerfilController {
 
     //QR
     public function compartir() {
+        //le pide al modelo la imagen del código QR de tu perfil y la muestra.
         $userId = $_SESSION['usuario_id'] ?? null;
-        
+
         $urlQr = $this->perfilModel->obtenerRutaImagenQr($userId);
         $data = ['urlQr' => $urlQr];
 
-        $this->renderer->renderiza("compartirPerfil", $data); 
+        $this->renderer->renderiza("compartirPerfil", $data);
     }
 
     public function showUsuario() {
+
+        // muestra el perfil de otro jugador, con el id que viene en la URL (?usuario_id=).
+
         if($_SESSION['rol'] !== Rol::Jugador->name){
             $data['error']  = 'No se permite esta acción para usuarios que no sean jugadores.';
             $this->renderer->renderiza('perfil', $data);
@@ -108,12 +108,14 @@ class PerfilController {
         $usuarioLogueado = $_SESSION['usuario_id'] ?? null;
         $usuarioAMostrar = Request::get('usuario_id');
 
+        //Si falta el id o el usuario no existe, muestra un error
         if($usuarioAMostrar === null){
             $data['error']  = 'El enlace del perfil no es válido.';
             $this->renderer->renderiza('perfil', $data);
             return;
         }
-        
+
+        //PIDE LOS DATOS AL MODELO
         $data = $this->perfilModel->obtenerDatosUsuario($usuarioAMostrar);
 
         if($data === null){
@@ -122,12 +124,14 @@ class PerfilController {
             return;
         }
 
+        // Si el id es el tuyo, marca esPropietario.
         $data['esPropietario'] = (int) $usuarioLogueado === (int) $usuarioAMostrar ? true : false;
 
-        $this->renderer->renderiza("perfil", $data); 
+        $this->renderer->renderiza("perfil", $data);
     }
 
     public function subirFoto() {
+
         $userId = $_SESSION['usuario_id'] ?? null;
         $foto = $_FILES['foto'] ?? null;
 
@@ -150,10 +154,11 @@ class PerfilController {
             mkdir($carpeta, 0755, true);
         }
 
-        // Nombre propio (no el original) con la hora, para evitar el caché del navegador
+       //la guarda en public/uploads con un nombre armado con tu id y la hora
         $nombreArchivo = 'perfil_' . $userId . '_' . time() . '.' . $extension;
         move_uploaded_file($foto['tmp_name'], $carpeta . $nombreArchivo);
 
+        //Guarda esa ruta en la base (modelo) y vuelve al perfil.
         $this->perfilModel->guardarFotoPerfil($userId, 'public/uploads/' . $nombreArchivo);
         Redirect::to(BASE_URL . '/perfil/show');
     }

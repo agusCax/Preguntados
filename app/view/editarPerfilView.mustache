@@ -112,26 +112,11 @@
         cursor: not-allowed;
     }
 
-    /* ---------- Portada + avatar ---------- */
+    /* ---------- Avatar ---------- */
     .ep__media {
-        position: relative;
-        margin-bottom: 3.4rem;
-    }
-
-    .ep__cover {
-        display: grid;
-        place-items: center;
-        height: 120px;
-        background-color: var(--ep-sky);
-        border-bottom: 3px solid var(--ep-ink);
-    }
-
-    .ep__cover-btn,
-    .ep__avatar-btn {
-        display: grid;
-        place-items: center;
-        padding: 0;
-        cursor: pointer;
+        display: flex;
+        justify-content: center;
+        padding: 1.5rem 1.25rem 1.25rem;
     }
 
     .ep__avatar-foto {
@@ -142,27 +127,8 @@
         object-fit: cover;
     }
 
-    .ep__cover-btn {
-        width: 46px;
-        height: 46px;
-        color: var(--ep-ink);
-        background-color: var(--color-white, #ffffff);
-        border: 2.5px solid var(--ep-ink);
-        border-radius: 50%;
-        box-shadow: 0 3px 0 var(--ep-ink);
-        transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
-    }
-
-    .ep__cover-btn:hover {
-        background-color: var(--ep-sun);
-        transform: translateY(-2px);
-        box-shadow: 0 5px 0 var(--ep-ink);
-    }
-
     .ep__avatar {
-        position: absolute;
-        left: 1.25rem;
-        bottom: -44px;
+        position: relative;
         width: 92px;
         height: 92px;
         background-color: var(--ep-sun);
@@ -181,22 +147,6 @@
         font-size: 2.6rem;
         font-weight: 700;
         color: var(--ep-ink);
-    }
-
-    .ep__avatar-btn {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        color: var(--color-white, #ffffff);
-        background-color: rgba(15, 23, 42, 0.38);
-        border: 0;
-        border-radius: 50%;
-        transition: background-color 0.15s ease;
-    }
-
-    .ep__avatar-btn:hover {
-        background-color: rgba(15, 23, 42, 0.52);
     }
 
     /* ---------- Campos ---------- */
@@ -323,22 +273,12 @@
 
         .ep__back,
         .ep__save,
-        .ep__input,
-        .ep__cover-btn,
-        .ep__avatar-btn {
+        .ep__input {
             transition: none;
         }
     }
 
     @media (min-width: 768px) {
-        .ep__cover {
-            height: 132px;
-        }
-
-        .ep__avatar {
-            left: 1.5rem;
-        }
-
         .ep__fields {
             padding: 0 1.5rem 2rem;
         }
@@ -362,17 +302,8 @@
             <p class="ep__error" role="alert">{{errorUbicacion}}</p>
         {{/errorUbicacion}}
 
-        <!-- Portada y avatar -->
+        <!-- Avatar -->
         <div class="ep__media">
-            <div class="ep__cover">
-                <button type="button" class="ep__cover-btn" aria-label="Cambiar foto de portada">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                        <circle cx="12" cy="13" r="4" />
-                    </svg>
-                </button>
-            </div>
-
             <div class="ep__avatar">
                 {{#foto}}
                     <img class="ep__avatar-foto" src="{{base_url}}/{{foto}}" alt="">
@@ -380,12 +311,6 @@
                 {{^foto}}
                     <span class="ep__avatar-letter" aria-hidden="true">{{inicial}}</span>
                 {{/foto}}
-                <button type="button" class="ep__avatar-btn" aria-label="Cambiar foto de perfil">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                        <circle cx="12" cy="13" r="4" />
-                    </svg>
-                </button>
             </div>
         </div>
 

@@ -19,8 +19,12 @@ class RankingController
     {
         $usuarioId = $_SESSION['usuario_id'] ?? null;
 
+        //pide al modelo el ranking de todos y las partidas del usuario logueado
+
         $jugadores = $this->model->getRanking();
         $partidas = $this->model->getPartidasDeUsuario($usuarioId);
+
+        //arma los datos con los dos métodos de abajo y muestra la pantalla.
 
         $data = $this->armarRanking($jugadores, $usuarioId);
         $data += $this->armarMisPartidas($partidas);
@@ -35,11 +39,14 @@ class RankingController
         $miPosicion = null;
         $miTotal = 0;
 
+        //recorre la lista y a cada jugador le agrega su posición (1°, 2°, 3°...)
+
         foreach ($jugadores as $i => $jugador) {
             $posicion = $i + 1;
             $puntaje = (int)$jugador['puntaje_maximo'];
             $soyYo = (int)$jugador['id'] === (int)$usuarioId;
 
+            //EL USUARIO QUE ESTÁ MIRANDO
             if ($soyYo) {
                 $miPosicion = $posicion;
                 $miTotal = $puntaje;
@@ -73,10 +80,12 @@ class RankingController
         $mejor = 0;
         $terminadas = 0;
 
+        // arma la lista de tus partidas
         foreach ($partidas as $partida) {
             $terminada = $partida['estado'] === 'terminada';
             $puntaje = (int)$partida['puntaje'];
 
+            //cantidad y tu mejor puntaje.
             if ($terminada) {
                 $terminadas++;
                 $mejor = max($mejor, $puntaje);
@@ -90,6 +99,7 @@ class RankingController
                 }
             }
 
+            //(número, fecha, puntaje)
             $misPartidas[] = [
                 'numero' => $numero,
                 'fecha' => date('d/m/Y H:i', strtotime($partida['fecha_inicio'])),

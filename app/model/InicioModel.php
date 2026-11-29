@@ -12,6 +12,9 @@ class InicioModel
 
     public function getTopUsuarios() {
 
+        //trae los 3 mejores puntajes (MAX)
+        // descarta los de 0 puntos y, si empatan, gana el que se registró primero (ID)
+
         $sql =
             "SELECT u.nombre_usuario, MAX(p.puntaje) AS puntaje_total
         FROM usuarios u

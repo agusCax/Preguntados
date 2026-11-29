@@ -463,19 +463,6 @@
         color: var(--pf-ink-soft);
     }
 
-    /* ---------- Panel: Preguntas ---------- */
-    .pf__empty {
-        margin: 1.75rem 0 0;
-        padding: 2rem 1.25rem;
-        text-align: center;
-        font-weight: 800;
-        color: var(--pf-ink-soft);
-        background-color: var(--color-white, #ffffff);
-        border: 3px dashed var(--pf-ink);
-        border-radius: 1.75rem;
-        box-shadow: 0 5px 0 var(--pf-ink);
-    }
-
     /* ---------- Estado de error ---------- */
     .error {
         margin: 0;
@@ -629,7 +616,6 @@
         <!-- Pestañas -->
         <div class="pf__tabs" role="tablist" aria-label="Secciones del perfil">
             <button type="button" class="pf__tab" role="tab" id="pf-tab-desempeno" aria-controls="pf-panel-desempeno" aria-selected="true">Desempeño</button>
-            <button type="button" class="pf__tab" role="tab" id="pf-tab-preguntas" aria-controls="pf-panel-preguntas" aria-selected="false" tabindex="-1">Preguntas</button>
             <button type="button" class="pf__tab" role="tab" id="pf-tab-ubicacion" aria-controls="pf-panel-ubicacion" aria-selected="false" tabindex="-1">Ubicación</button>
         </div>
 
@@ -680,11 +666,6 @@
                     <span class="pf__total-label">Partidas rendidas</span>
                 </li>
             </ul>
-        </section>
-
-        <!-- Panel: Preguntas -->
-        <section class="pf__panel" id="pf-panel-preguntas" role="tabpanel" aria-labelledby="pf-tab-preguntas" hidden>
-            <p class="pf__empty">Todavía no hay preguntas para mostrar.</p>
         </section>
 
         <!-- Panel: Ubicación -->

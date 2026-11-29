@@ -13,6 +13,8 @@ class RankingModel
 
     public function getRanking()
     {
+        //RANKING DE TODOS LOS USUARIOS
+
         $sql = "SELECT u.id,
                    u.nombre_usuario,
                    COUNT(p.id) AS cantidad_partidas,

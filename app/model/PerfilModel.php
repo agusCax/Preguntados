@@ -16,6 +16,8 @@ class PerfilModel {
 
     public function obtenerDatosUsuario($userId) {
 
+        //ARMA TODO LO QUE SE VE EN EL PERFIL
+
         $usuario = $this->db->queryOne(
             "SELECT nombre_usuario, nombre_1, email, pais, ciudad, bio, latitud, longitud, foto_perfil FROM usuarios WHERE id = :id",
             [':id' => $userId]
@@ -70,6 +72,10 @@ class PerfilModel {
 
     // Aciertos del jugador por categoría, de mayor a menor % de aciertos
     private function obtenerAciertosPorCategoria($userId) {
+
+        //(privado) PORCENTAJE DE ACIERTOS POR CATEGORÍA, SOLO EN LAS CATEGORIAS CON MÁS DE 3 O MÁS RESPUESTAS
+        //ORDENA DESDE LA CATEGORIA QUE MÁS ACIERTOS TIENE LA QUE MENO TIENE, SINO, LA QUE RESPONDIÓ MAS Y SINO, POR NOMBRE
+
         return $this->db->queryAll(
             "SELECT c.nombre, c.icono,
                     COUNT(*) AS respondidas,
@@ -86,7 +92,7 @@ class PerfilModel {
         );
     }
 
-    // La categoría donde más acierta (null si todavía no respondió nada)
+    // La categoría donde más acierta (ITEM 0) (null si todavía no respondió nada)
     public function obtenerEspecialidad($userId) {
         $categorias = $this->obtenerAciertosPorCategoria($userId);
         return $categorias[0] ?? null;
@@ -96,10 +102,12 @@ class PerfilModel {
     public function obtenerDesafiante($userId) {
         $categorias = $this->obtenerAciertosPorCategoria($userId);
 
+        //PIDE AL MENOS 2 CATEGORIAS PARA COMPARAR. SINO, NO TENDRÍA SENTIDO
         if (count($categorias) < 2) {
             return null;
         }
 
+        //TOMA LA ULTIMA CATEGORIA, LA DE MENOS ACIERTOS (count($categorias) - 1)
         return $categorias[count($categorias) - 1];
     }
 
@@ -128,13 +136,16 @@ class PerfilModel {
         return (int) $fila['correctas'];
     }
 
-    // Nivel 1 al empezar, y uno más cada PREGUNTAS_POR_NIVEL correctas
+    // Nivel 1 al empezar, y uno más cada 10 RESPUESTAS correctas
     private function calcularNivel($correctas) {
+        //EJEMPLO, 27 RESPUESTAS CORRECTAS SERÍA NIVEL 3, PORQUE EL 27 ENTRA 2 VECES EN EL 10 => 2 + 1 (POR DEFECTO) = 3
         return intdiv($correctas, self::PREGUNTAS_POR_NIVEL) + 1;
     }
 
 
     public function actualizarPerfil($userId, $datos) {
+
+        //MODIFICO LOS DATOS DEL PERFIL
 
         $this->db->execute(
             "UPDATE usuarios 
@@ -172,15 +183,21 @@ class PerfilModel {
 
     public function obtenerRutaImagenQr($userId){
 
+        //crea la carpeta public/qr si falta
+
         $qrDir = dirname(__DIR__, 2) . '/public/qr/'; //Busca ubicación donde se guardará el código QR
-        if (!is_dir($qrDir) && !mkdir($qrDir, 0755, true) && !is_dir($qrDir)) { //De no encontrarla, intenta crear la carpeta
+
+        //De no encontrarla, intenta crear la carpeta
+        if (!is_dir($qrDir) && !mkdir($qrDir, 0755, true) && !is_dir($qrDir)) {
             Log::error("No se pudo crear la carpeta para los códigos QR.");
             return "";
         }
 
+        // arma un enlace a perfil/showUsuario?usuario_id=TU_ID.
         $data = APP_URL . BASE_URL . '/perfil/showUsuario?usuario_id=' . $userId;
-        $filename = $qrDir . 'usuario_id_' . $userId . '.png'; 
+        $filename = $qrDir . 'usuario_id_' . $userId . '.png';
 
+        // Con QrLib lo convierte en una imagen PNG y devuelve su dirección.
         QrLib::generarQr($data, $filename); 
 
         $urlQr = BASE_URL . '/public/qr/' . 'usuario_id_' . $userId . '.png';
