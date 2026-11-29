@@ -18,6 +18,10 @@ class InicioController
 
     public function show()
     {
+
+        //DECIDE QUÉ MOSTRAR SEGÚN QUIEN SOS
+
+
         $usuario = $_SESSION['usuario'] ?? null;
         $rol = $_SESSION['rol'] ?? null;
 
@@ -26,7 +30,7 @@ class InicioController
         }
 
         switch ($rol) {
-            case Rol::Jugador->name:
+            case Rol::Jugador->name: //SI SOS JUGADOR, MUESTRA EL PODIO (3 MEJORES)
                 $data['nombre_usuario'] = $usuario;
     
                 $top = $this->model->getTopUsuarios();
@@ -35,11 +39,11 @@ class InicioController
                 $this->render->renderiza("inicio", $data);
                 break;
     
-            case Rol::Editor->name:
+            case Rol::Editor->name: //SI SOS EDITOR TE REDIRIGE AL EDITOR SHOW
                 header('Location: ' . BASE_URL . '/editor/show');
                 break;
     
-            case Rol::Administrador->name:
+            case Rol::Administrador->name: // SI SOS ADMINISTRADOR TE REDIRIGE AL ADMINISTRADOR SHOW
                 header('Location: ' . BASE_URL . '/administrador/show');
                 break;
         }
@@ -49,8 +53,10 @@ class InicioController
     {
         $podio = [];
 
+        //PREPARA SIEMPRE TRES LUGARES EN EL FOR
         for ($i = 0; $i < 3; $i++) {
             if (isset($top[$i])) {
+                //SI HAY LUGAR, GUARDA EL JUGADOR
                 $podio[] = [
                     'posicion' => $i + 1,
                     'hayJugador' => true,
@@ -58,6 +64,7 @@ class InicioController
                     'puntaje' => $top[$i]['puntaje_total']
                 ];
             } else {
+                //SINO, LO DEVUELVE VACÍO
                 $podio[] = ['posicion' => $i + 1, 'hayJugador' => false];
             }
         }
