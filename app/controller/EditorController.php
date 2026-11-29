@@ -26,6 +26,8 @@ class EditorController
 
     //MODERACION
     public function show()
+
+        //Panel de moderación con los contadores de sugerencias pendientes y reportes.
     {
         $data = [
             'nombreUsuario' => $_SESSION['usuario'],
@@ -39,13 +41,15 @@ class EditorController
     //BANCO DE PREGUNTAS
     public function listarBanco()
     {
+        //Pide el total de preguntas. CEIL redondea para arriba. 25 preguntas son 3 páginas
         $total = $this->model->contarBanco();
         $totalPaginas = max(1, (int) ceil($total / self::PREGUNTAS_POR_PAGINA));
 
-        // La página viene por URL: se fuerza a que sea un número entre 1 y la última
+        // La página viene por URL: se fuerza a que sea un número entre 1 y la última para evitar error numeros negativos
         $pagina = (int) Request::get('pagina', 1);
         $pagina = min(max(1, $pagina), $totalPaginas);
 
+        //Pide al modelo solo esa página: listarBanco(10, ($pagina - 1) * 10)
         $preguntas = $this->model->listarBanco(
             self::PREGUNTAS_POR_PAGINA,
             ($pagina - 1) * self::PREGUNTAS_POR_PAGINA
@@ -54,6 +58,7 @@ class EditorController
         // Números de página que se muestran: la actual y 2 hacia cada lado
         $urlBase = BASE_URL . '/editor/listarBanco?pagina=';
         $paginas = [];
+       // El for arma los botones de página: la actual y 2 hacia cada lado.
         for ($i = max(1, $pagina - 2); $i <= min($totalPaginas, $pagina + 2); $i++) {
             $paginas[] = [
                 'numero'   => $i,
@@ -62,6 +67,7 @@ class EditorController
             ];
         }
 
+        //Pasa a la vista todo lo necesario
         $data = [
             'hayPreguntas'    => !empty($preguntas),
             'preguntas'       => $preguntas,
@@ -81,14 +87,15 @@ class EditorController
     }
 
     public function nuevaPregunta()
-    {   
+    {
+        //muestra el formulario vacío (array_fill). Crea 4 respuestas vacías
         $respuestasVacias = array_fill(0, 4, ['id' => '', 'texto' => '', 'es_correcta' => 0]);
 
         $data = [
             'urlForm' => BASE_URL . '/editor/guardarNuevaPregunta',
             'textoBtnForm' => 'Crear pregunta', 
-            'respuestas' => $this->armarRespuestas($respuestasVacias), 
-            'categorias' => $this->armarCategorias($this->model->listarCategorias(), null), 
+            'respuestas' => $this->armarRespuestas($respuestasVacias), //(les pone las letras)
+            'categorias' => $this->armarCategorias($this->model->listarCategorias(), null), //lista para el desplegable
             'urlListado' => BASE_URL . '/editor/listarBanco'
         ];
 
@@ -96,12 +103,17 @@ class EditorController
     }
 
     public function guardarNuevaPregunta()
-    {   
+    {
+        //SE EJECUTA EL GUARDAR EL FORMULARIO
+
         $urlVolver = BASE_URL . '/editor/listarBanco';
+
+        //VALIDARPREGUNTA() REVISA LA PREGUNTA Y DA UN RESULTADO
         $dataValidada = $this->validarPregunta($urlVolver);
         
         $confirmacion = $this->model->guardarNuevaPregunta($dataValidada['preguntaTexto'], $dataValidada['categoriaId'], $dataValidada['respuestas'], $dataValidada['respuestaCorrecta']);
 
+        //SEGUN EL RESULTADO, ARMA EL MENSAJE
         if (!$confirmacion) {
             $mensaje = 'No se pudo agregar la pregunta.';
         } else {
@@ -119,8 +131,12 @@ class EditorController
 
     public function detallePregunta()
     {
+        //ES UN DESPACHADOR
+
+        //LEE EL ID
         $preguntaId = $_GET['id'] ?? null;
 
+        //SI NO HAY PREGUNTA, VUELVE AL BANCO
         if (!$preguntaId) {
             $this->redirigir('Banco');
         }
@@ -131,6 +147,7 @@ class EditorController
             $this->redirigir('Banco');
         }
 
+        //Mira el estado de la pregunta Y DELEGA EN OTRO METODOS. POR ESTO EL BANCO TIENE UN SOLO ENLACE X PREGUNTA
         switch($data['pregunta']['estado']){
             case EstadoPregunta::Reportada->value: 
                 $this->detalleReporte();
@@ -148,7 +165,10 @@ class EditorController
     }
 
     private function detalleActivaInactiva($preguntaId, $data)
-    {        
+    {
+        //arma la pantalla de una pregunta activa o inactiva. Con el operador ? : decide que el botón diga "Inactivar"
+        // o "Activar"  y calcula el nuevoEstado que se enviará.
+        // También prepara los enlaces para editar y para volver.
         $estado = $data['pregunta']['estado'];
 
         $data['estado'] = $estado;
@@ -164,16 +184,21 @@ class EditorController
 
     public function cambiarEstado()
     {
+        //SOLO RECIBE POR POST EL ID Y EL NUEVO ESTADO
         $preguntaId = Request::post('pregunta_id') ?? null;
         $nuevoEstado = Request::post('nuevo_estado') ?? null;
 
+        //SOLO ACEPTA "ACTIVA" O "INACTIVA"
         if (!$preguntaId || 
             $nuevoEstado !== EstadoPregunta::Activa->value && $nuevoEstado !== EstadoPregunta::Inactiva->value) {
             $this->redirigir('Banco');
         }
-        
-        $confirmacion = $nuevoEstado === EstadoPregunta::Activa->value ? $this->model->activarPregunta($preguntaId) : $this->model->inactivarPregunta($preguntaId);
-        
+
+        //SEGÚN EN VALOR, LLAMA A ACTIVARPREGUNTA() O INACTIVARPREGUNTA()
+        $confirmacion = $nuevoEstado === EstadoPregunta::Activa->value ? $this->model->activarPregunta($preguntaId)
+            : $this->model->inactivarPregunta($preguntaId);
+
+        //MUESTRA EL RESULTADO
         if (!$confirmacion) {
             $mensaje = 'No se pudo modificar el estado de la pregunta.';
         } else {
@@ -191,12 +216,14 @@ class EditorController
 
     public function obtenerPreguntaAModificar()
     {
+        //lee el ?id=
         $preguntaId = $_GET['id'] ?? null;
 
         if (!$preguntaId) {
             $this->redirigir('Banco');
         }
 
+        //MUESTRA EL FORMULARIO DE EDICION CON LOS DATOS ACTUALES
         $data = $this->model->obtenerPreguntaConOpciones($preguntaId);
 
         if (!$data) {
@@ -221,9 +248,12 @@ class EditorController
     {
         $urlVolver = BASE_URL . '/editor/listarBanco';
 
+        //valida lo que llegó (validarPreguntaAModificar)
         $dataValidada = $this->validarPreguntaAModificar($urlVolver);
-        
-        $confirmacion = $this->model->modificarPregunta($dataValidada['preguntaId'], $dataValidada['preguntaTexto'], $dataValidada['categoriaId'], $dataValidada['respuestas'], $dataValidada['respuestaCorrecta']);
+
+        //Le pide al modelo que guarde los cambios y muestra el resultado. No cambia el estado de la pregunta.
+        $confirmacion = $this->model->modificarPregunta($dataValidada['preguntaId'], $dataValidada['preguntaTexto'],
+            $dataValidada['categoriaId'], $dataValidada['respuestas'], $dataValidada['respuestaCorrecta']);
         
         $mensaje = $confirmacion
             ? 'La pregunta se modificó correctamente.'
@@ -239,7 +269,10 @@ class EditorController
     //SUGERENCIAS
     public function listarSugerencias()
     {
+        //Pide las preguntas en estado pendiente
         $moderaciones = $this->model->listarPreguntasPorEstado('pendiente');
+
+        //Muestra la lista (la misma vista que los reportes, con esReporte = false).
         $data = [
             'esReporte' => false,
             'hayModeraciones' => !empty($moderaciones),
@@ -252,18 +285,22 @@ class EditorController
 
     public function detalleSugerencia()
     {
+        //lee el ?id= y pide la sugerencia.
         $preguntaId = $_GET['id'] ?? null;
 
+        // Si esa pregunta no está pendiente, el modelo devuelve null y se vuelve a la lista.
         if (!$preguntaId) {
             $this->redirigir('Sugerencias');
         }
 
+        //obtiene las sugerencias y redirige a Sugerencias
         $data = $this->model->obtenerSugerencia($preguntaId);
 
         if (!$data) {
             $this->redirigir('Sugerencias');
         }
 
+        //Misma vista que los reportes
         $data['esReporte'] = false;
         $data['idPregunta'] = $preguntaId;
         $data['urlListado'] = BASE_URL . '/editor/listarSugerencias';
@@ -275,9 +312,11 @@ class EditorController
 
     public function procesarSugerencia()
     {
+        //por POST recibe el id y la accion
         $id = Request::post('pregunta_id');
         $accion = Request::post('accion');
 
+        //SE PASA AL MODELO Y SE MUESTRA UN MENSAJE DE CONFIRMACION
         $confirmacion = $this->model->procesarSugerencia($id, $accion);
 
         if (!$confirmacion) {
@@ -300,6 +339,7 @@ class EditorController
     //REPORTES
     public function listarReportes()
     {
+        //iguales a los de sugerencias, pero para preguntas REPORTADAS
         $moderaciones = $this->model->listarPreguntasPorEstado('reportada');
         $data = [
             'esReporte' => true,
@@ -312,6 +352,7 @@ class EditorController
 
     public function detalleReporte()
     {
+        //iguales a los de sugerencias, pero para preguntas REPORTADAS
         $preguntaId = $_GET['id'] ?? null;
 
         if (!$preguntaId) {
@@ -335,6 +376,7 @@ class EditorController
 
     public function procesarReporte()
     {
+        //recibe el id de la pregunta, el id del reporte y la accion
         $preguntaId = Request::post('pregunta_id');
         $reporteId = Request::post('reporte_id');
         $accion = Request::post('accion');
@@ -360,6 +402,10 @@ class EditorController
 
     private function aceptarReporte($preguntaId)
     {
+
+        //muestra la pantalla reporteAceptado, que ofrece dos caminos:
+        // inactivar la pregunta, o corregirla (con un formulario ya cargado).
+
         $resolucion = $this->model->obtenerResolucionReporte($preguntaId);
 
         if (!$resolucion) {
@@ -389,6 +435,8 @@ class EditorController
 
     public function inactivarPreguntaReportada()
     {
+
+        //: verifica que lleguen los dos ids (si no, mostrarError)
         $reporteId = Request::post('reporte_id');
         $preguntaId = Request::post('pregunta_id');
 
@@ -398,7 +446,7 @@ class EditorController
                 BASE_URL . '/editor/listarReportes'
             );
         }
-
+        //y le pide al modelo que inactive la pregunta y marque el reporte como aceptado.
         $confirmacion = $this->model->inactivarPreguntaReportada($preguntaId, $reporteId);
         $mensaje = $confirmacion
             ? 'La pregunta se inactivó correctamente.'
@@ -413,16 +461,22 @@ class EditorController
 
     public function modificarPreguntaReportada()
     {
+
+        //valida los datos
         $reporteId = Request::post('reporte_id') ?? null;
         $urlVolver = BASE_URL . '/editor/listarReportes';
 
         if ($reporteId === null) {
-            $this->mostrarError('Faltan datos para modificar la pregunta. Completá todos los campos e intentá de nuevo.', $urlVolver);
+            $this->mostrarError('Faltan datos para modificar la pregunta. Completá todos los campos e intentá de nuevo.',
+                $urlVolver);
         }
-        
+
         $dataValidada = $this->validarPreguntaAModificar($urlVolver);
 
-        $confirmacion = $this->model->modificarPreguntaReportada($dataValidada['preguntaId'], $dataValidada['preguntaTexto'], $dataValidada['categoriaId'], $dataValidada['respuestas'], $dataValidada['respuestaCorrecta'], $reporteId);
+        //Le pide al modelo que corrija la pregunta, la deje activa y marque el reporte como aceptado.
+        $confirmacion = $this->model->modificarPreguntaReportada($dataValidada['preguntaId'],
+            $dataValidada['preguntaTexto'], $dataValidada['categoriaId'], $dataValidada['respuestas'],
+            $dataValidada['respuestaCorrecta'], $reporteId);
 
         $mensaje = $confirmacion
             ? 'La pregunta se modificó correctamente.'
@@ -451,6 +505,10 @@ class EditorController
         return $dataValidada;
     }
     private function validarPregunta($urlVolver)
+
+        //revisa que lleguen texto, categoría,
+        // el array de respuestas y la respuesta correcta,
+        //y que el índice de la respuesta correcta exista dentro de las respuestas. Si algo falla, mostrarError y corta.
     {
         $preguntaTexto = Request::post('pregunta_texto') ?? null;
         $categoriaId = Request::post('categoria_id') ?? null;
@@ -475,6 +533,9 @@ class EditorController
     //BANCO DE CATEGORIAS
     public function listarCategorias()
     {
+
+        //la lista paginada, con la misma lógica que listarBanco.
+        //agrega la cantidad de preguntas, si está activa y el enlace para editarla.
         $total = $this->model->contarCategorias();
         $totalPaginas = max(1, (int) ceil($total / self::CATEGORIAS_POR_PAGINA));
 
@@ -532,6 +593,8 @@ class EditorController
 
     public function nuevaCategoria()
     {
+
+        //formulario vacío (con un color por defecto, #0284c7)
         $data = [
             'titulo'      => 'Nueva categoría',
             'descripcion' => 'Completá los datos para agregar una categoría al juego.',
@@ -550,8 +613,10 @@ class EditorController
     public function guardarNuevaCategoria()
     {
         $urlVolver = BASE_URL . '/editor/listarCategorias';
+        //VALIDA CON ESTE METODO
         $datos = $this->validarCategoria($urlVolver, 0);
 
+        //PIDE AL MODELO QUE LA CREE
         $confirmacion = $this->model->crearCategoria($datos['nombre'], $datos['color'], $datos['icono']);
 
         $this->render->renderiza('editor/resultado', [
@@ -563,6 +628,7 @@ class EditorController
 
     public function editarCategoria()
     {
+        //LEE EL ID
         $urlVolver = BASE_URL . '/editor/listarCategorias';
         $categoria = $this->model->obtenerCategoria((int) Request::get('id', 0));
 
@@ -570,6 +636,7 @@ class EditorController
             $this->mostrarError('La categoría que querés editar no existe.', $urlVolver);
         }
 
+        //SI EXISTE SE MUESTRA EL FORM
         $data = [
             'titulo'      => 'Editar categoría',
             'descripcion' => 'Modificá los datos de la categoría. Sus preguntas se mantienen.',
@@ -587,6 +654,7 @@ class EditorController
 
     public function guardarCategoria()
     {
+        //POR POST, VALIDA QUE EXISTA LA CATEGORIA
         $urlVolver = BASE_URL . '/editor/listarCategorias';
         $idCategoria = (int) Request::post('id', 0);
 
@@ -594,6 +662,7 @@ class EditorController
             $this->mostrarError('La categoría que querés editar no existe.', $urlVolver);
         }
 
+        ////SI EXISTE, MUESTRA EL FORM
         $datos = $this->validarCategoria($urlVolver, $idCategoria);
 
         $confirmacion = $this->model->actualizarCategoria($idCategoria, $datos['nombre'], $datos['color'], $datos['icono']);
@@ -608,6 +677,7 @@ class EditorController
     // Desactivar o reactivar (nunca se elimina una categoría)
     public function cambiarEstadoCategoria()
     {
+        //por POST, con accion = desactivar o reactivar
         $urlVolver = BASE_URL . '/editor/listarCategorias';
         $idCategoria = (int) Request::post('id', 0);
         $accion = Request::post('accion');
@@ -648,6 +718,7 @@ class EditorController
         $icono = trim((string) Request::post('icono', ''));
         $color = trim((string) Request::post('color', ''));
 
+        //NOMBRE OBLIGATORIO HASTA 50 CARACTERES
         if ($nombre === '' || mb_strlen($nombre) > 50) {
             $this->mostrarError('El nombre es obligatorio y puede tener hasta 50 caracteres.', $urlVolver);
         }
@@ -678,6 +749,7 @@ class EditorController
     // (si la categoría ya tenía uno que no está en la lista, también se muestra)
     private function armarIconos($iconoActual)
     {
+        //prepara la lista de emojis para el desplegable, marcando el actual como seleccionado
         $iconos = self::ICONOS;
 
         if ($iconoActual !== '' && !in_array($iconoActual, $iconos, true)) {
@@ -721,7 +793,7 @@ class EditorController
                 'id' => $categoria['id'],
                 'nombre' => $categoria['nombre'],
                 'icono' => $categoria['icono'],
-                'seleccionada' => $categoria['id'] === $categoriaActualId,
+                'seleccionada' => $categoria['id'] === $categoriaActualId, //ACTUAL
             ];
         }
 
@@ -735,7 +807,7 @@ class EditorController
             'mensaje' => $mensaje,
             'volverUrl' => $volverUrl,
         ]);
-        exit();
+        exit();//EL CODIGO QUE SIGUE NO SE EJECUTA
     }
 
     private function redirigir($destino)

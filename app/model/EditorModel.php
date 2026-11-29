@@ -17,12 +17,14 @@ class EditorModel
     //BANCO DE PREGUNTAS - TOTAL
     public function contarBanco()
     {
+        //cuenta todas las preguntas
         return (int) $this->database->queryOne("SELECT COUNT(*) AS total FROM preguntas")['total'];
     }
 
     // Devuelve solo una página del banco: $limite preguntas, saltando las primeras $offset
     public function listarBanco($limite, $offset)
     {
+        //CONVIERTE NUMEROS A INT, ANTES DEL SQL. EVITA INYECCION
         $limite = (int) $limite;
         $offset = (int) $offset;
 
@@ -56,6 +58,8 @@ class EditorModel
 
     public function obtenerPreguntaConOpciones($idPregunta, $estadoPregunta = null)
     {
+
+        //TRAE LA PREGUNTA CON SUS RESPUESTAS Y CATEGORIAS
         $sql = "SELECT p.id, p.texto, p.estado,
             c.nombre AS categoria, c.color, c.icono, c.id AS categoria_id, c.activa AS categoria_activa
             FROM preguntas p
