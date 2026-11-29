@@ -1,6 +1,7 @@
 <?php
 
 namespace app\controller;
+use app\enum\Rol;
 use Redirect;
 use Request;
 
@@ -19,8 +20,20 @@ class PerfilController {
         }
         $userId = $_SESSION['usuario_id'] ?? null;
         $data = $this->perfilModel->obtenerDatosUsuario($userId);
-        $data['esPropietario']  = true;
-        $this->renderer->renderiza("perfil", $data); // <--- Solo "perfil"
+        $data['esPropietario'] = true;
+
+        switch ($_SESSION['rol'] ?? null) {
+            case Rol::Editor->name:
+                $this->renderer->renderiza('editor/perfil', $data);
+                break;
+
+            case Rol::Administrador->name:
+                $this->renderer->renderiza('administrador/perfil', $data);
+                break;
+
+            case Rol::Jugador->name:
+                $this->renderer->renderiza("perfil", $data); // <--- Solo "perfil"
+        }
     }
 
     public function editar() {
@@ -29,6 +42,9 @@ class PerfilController {
         }
         $userId = $_SESSION['usuario_id'] ?? null;
         $data = $this->perfilModel->obtenerDatosUsuario($userId);
+        if (Request::get('error') === 'ubicacion') {
+            $data['errorUbicacion'] = 'Elegí una ciudad y un país válidos desde el mapa.';
+        }
         $this->renderer->renderiza("editarPerfil", $data); // <--- Solo "editarPerfil"
     }
 
@@ -39,11 +55,30 @@ class PerfilController {
         $userId = $_SESSION['usuario_id'] ?? null;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $pais = $_POST['ubicacion'] ?? '';
+            $ciudad = $_POST['ciudad'] ?? '';
+            $latitud = $_POST['latitud'] ?? '';
+            $longitud = $_POST['longitud'] ?? '';
+
+            $ubicacionValida = \is_string($pais) && trim($pais) !== ''
+                && \is_string($ciudad) && trim($ciudad) !== ''
+                && is_numeric($latitud) && is_numeric($longitud)
+                && $latitud >= -90 && $latitud <= 90
+                && $longitud >= -180 && $longitud <= 180;
+
+            if (!$ubicacionValida) {
+                Redirect::to(BASE_URL . '/perfil/editar?error=ubicacion');
+                exit();
+            }
+
             $datos = [
                 'nombre' => $_POST['nombre'] ?? '',
                 'usuario' => $_POST['usuario'] ?? '',
                 'bio' => $_POST['bio'] ?? '',
-                'ubicacion' => $_POST['ubicacion'] ?? ''
+                'ubicacion' => trim($pais),
+                'ciudad' => trim($ciudad),
+                'latitud' => (float) $latitud,
+                'longitud' => (float) $longitud
             ];
 
             $this->perfilModel->actualizarPerfil($userId, $datos);
@@ -64,8 +99,13 @@ class PerfilController {
     }
 
     public function showUsuario() {
+        if($_SESSION['rol'] !== Rol::Jugador->name){
+            $data['error']  = 'No se permite esta acción para usuarios que no sean jugadores.';
+            $this->renderer->renderiza('perfil', $data);
+            return;
+        }
+        
         $usuarioLogueado = $_SESSION['usuario_id'] ?? null;
-
         $usuarioAMostrar = Request::get('usuario_id');
 
         if($usuarioAMostrar === null){
