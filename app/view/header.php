@@ -217,23 +217,6 @@ $hdAdminEnPanel = $hdSeccion === 'administrador' && !$hdAdminEnUsuarios;
             text-shadow: 2px 2px 0 var(--color-sky-soft);
         }
 
-        .hd__logo {
-            display: grid;
-            place-items: center;
-            width: 34px;
-            height: 34px;
-            font-size: 21px;
-            color: var(--color-ink);
-            text-shadow: none;
-            background-color: var(--color-sun);
-            border: 2.5px solid var(--color-ink);
-            border-radius: 50%;
-            box-shadow: 0 3px 0 var(--color-ink);
-            transform: rotate(-8deg);
-            transition: transform 0.2s ease;
-        }
-        .hd__brand:hover .hd__logo { transform: rotate(8deg) scale(1.06); }
-
         /* Perfil + salir */
         .hd__user {
             grid-area: user;
@@ -368,7 +351,6 @@ $hdAdminEnPanel = $hdSeccion === 'administrador' && !$hdAdminEnUsuarios;
     <div class="hd__bar">
 
         <a href="<?= BASE_URL ?>/inicio/show" class="hd__brand">
-            <span class="hd__logo" aria-hidden="true">?</span>
             Cerebrito
         </a>
 
