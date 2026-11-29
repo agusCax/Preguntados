@@ -33,7 +33,6 @@
         .ft__brand {
             display: inline-flex;
             align-items: center;
-            gap: 0.55rem;
             margin: 0 0 0.5rem;
             font-family: var(--font-display, "Fredoka", system-ui, sans-serif);
             font-size: 28px;
@@ -41,21 +40,6 @@
             font-weight: 700;
             color: var(--color-primary-dark, #0369a1);
             text-shadow: 2px 2px 0 #fff;
-        }
-
-        .ft__logo {
-            display: grid;
-            place-items: center;
-            width: 32px;
-            height: 32px;
-            font-size: 19px;
-            color: var(--color-ink, #0f172a);
-            text-shadow: none;
-            background-color: var(--color-sun, #fcd34d);
-            border: 2.5px solid var(--color-ink, #0f172a);
-            border-radius: 50%;
-            box-shadow: 0 3px 0 var(--color-ink, #0f172a);
-            transform: rotate(-8deg);
         }
 
         .ft__desc {
@@ -136,7 +120,7 @@
 
     <div class="ft__inner">
         <div class="ft__about">
-            <p class="ft__brand"><span class="ft__logo" aria-hidden="true">?</span>Cerebrito</p>
+            <p class="ft__brand">Cerebrito</p>
             <p class="ft__desc">Trabajo Práctico de Programación Web 2, Universidad Nacional de La Matanza.</p>
         </div>
 
