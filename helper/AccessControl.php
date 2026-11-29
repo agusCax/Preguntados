@@ -91,7 +91,7 @@ class AccessControl
         return match (true) {
             $regla === null          => 'inicio',
             $regla === 'publico'     => 'permitir',
-            $regla === 'no_logueado'   => $rol === null ? 'permitir' : 'inicio',
+            $regla === 'no_logueado'   => $rol === null ? 'permitir' : 'inicio', //unicamente para que alguien con sesion iniciada no pueda entrar al login otra vez
             $rol === null            => 'login',
             $regla === 'logueado'    => 'permitir',
             is_array($regla) && in_array($rol, $regla, true) => 'permitir',
