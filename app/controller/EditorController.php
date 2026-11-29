@@ -423,7 +423,7 @@ class EditorController
 
             //Inactivar
             'urlInactivar' => BASE_URL . '/editor/inactivarPreguntaReportada',
-            //Voler
+            //Volver
             'urlListado' => BASE_URL . '/editor/listarReportes',
             //Editar
             'urlForm' => BASE_URL . '/editor/modificarPreguntaReportada',
@@ -489,46 +489,6 @@ class EditorController
         ]);
     }
 
-    //HELPERS
-    private function validarPreguntaAModificar($urlVolver)
-    {
-        $preguntaId = Request::post('pregunta_id') ?? null;
-
-        if ($preguntaId === null) {
-            $this->mostrarError('Faltan datos para modificar la pregunta. Completá todos los campos e intentá de nuevo.', $urlVolver);
-        }
-        
-        $dataValidada = $this->validarPregunta($urlVolver);
-        
-        $dataValidada['preguntaId'] = $preguntaId;
-
-        return $dataValidada;
-    }
-    private function validarPregunta($urlVolver)
-
-        //revisa que lleguen texto, categoría,
-        // el array de respuestas y la respuesta correcta,
-        //y que el índice de la respuesta correcta exista dentro de las respuestas. Si algo falla, mostrarError y corta.
-    {
-        $preguntaTexto = Request::post('pregunta_texto') ?? null;
-        $categoriaId = Request::post('categoria_id') ?? null;
-        $respuestas = Request::post('respuestas');
-        $respuestaCorrecta = Request::post('respuesta_correcta') ?? null;
-
-        if ($preguntaTexto === null || $categoriaId === null || !is_array($respuestas) || $respuestaCorrecta === null) {
-            $this->mostrarError('Faltan datos para modificar la pregunta. Completá todos los campos e intentá de nuevo.', $urlVolver);
-        }
-
-        if (!isset($respuestas[$respuestaCorrecta])) {
-            $this->mostrarError('La respuesta correcta seleccionada no es válida.', $urlVolver);
-        }
-
-        return [
-            'preguntaTexto' => $preguntaTexto, 
-            'categoriaId' => $categoriaId, 
-            'respuestas' => $respuestas, 
-            'respuestaCorrecta' => $respuestaCorrecta];
-    }
 
     //BANCO DE CATEGORIAS
     public function listarCategorias()
@@ -710,6 +670,47 @@ class EditorController
             'mensaje'      => $mensaje,
             'volverUrl'    => $urlVolver,
         ]);
+    }
+
+    //HELPERS
+    private function validarPreguntaAModificar($urlVolver)
+    {
+        $preguntaId = Request::post('pregunta_id') ?? null;
+
+        if ($preguntaId === null) {
+            $this->mostrarError('Faltan datos para modificar la pregunta. Completá todos los campos e intentá de nuevo.', $urlVolver);
+        }
+
+        $dataValidada = $this->validarPregunta($urlVolver);
+
+        $dataValidada['preguntaId'] = $preguntaId;
+
+        return $dataValidada;
+    }
+    private function validarPregunta($urlVolver)
+
+        //revisa que lleguen texto, categoría,
+        // el array de respuestas y la respuesta correcta,
+        //y que el índice de la respuesta correcta exista dentro de las respuestas. Si algo falla, mostrarError y corta.
+    {
+        $preguntaTexto = Request::post('pregunta_texto') ?? null;
+        $categoriaId = Request::post('categoria_id') ?? null;
+        $respuestas = Request::post('respuestas');
+        $respuestaCorrecta = Request::post('respuesta_correcta') ?? null;
+
+        if ($preguntaTexto === null || $categoriaId === null || !is_array($respuestas) || $respuestaCorrecta === null) {
+            $this->mostrarError('Faltan datos para modificar la pregunta. Completá todos los campos e intentá de nuevo.', $urlVolver);
+        }
+
+        if (!isset($respuestas[$respuestaCorrecta])) {
+            $this->mostrarError('La respuesta correcta seleccionada no es válida.', $urlVolver);
+        }
+
+        return [
+            'preguntaTexto' => $preguntaTexto,
+            'categoriaId' => $categoriaId,
+            'respuestas' => $respuestas,
+            'respuestaCorrecta' => $respuestaCorrecta];
     }
 
     private function validarCategoria($urlVolver, $idActual)
