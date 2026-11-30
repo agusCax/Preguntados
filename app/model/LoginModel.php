@@ -50,6 +50,9 @@ class LoginModel
 
     public function obtenerRol($rolId)
     {
+
+        // traduce el número de rol (1, 2 o 3) a su nombre (Jugador,
+        //Editor o Administrador)
         return match ($rolId) {
             Rol::Administrador->value => Rol::Administrador->name,
             Rol::Editor->value => Rol::Editor->name,
