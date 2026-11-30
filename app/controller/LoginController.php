@@ -18,11 +18,14 @@ class LoginController
 
     public function show()
     {
+        // Mira si en la URL vino login_error (y pone
+        //"Usuario o contraseña incorrectos")
         $data["error"] = Request::get('login_error') !== null ? "Usuario o contraseña incorrectos." : "";
 
         $activacion = $_GET['activacion'] ?? null;
         $data['mensaje_exito'] = "";
 
+        //MENSAJE
         if ($activacion === 'revisa_tu_mail') {
             $data['mensaje_exito'] = "¡Registro exitoso! Te enviamos un correo para activar tu cuenta.";
         } elseif ($activacion === 'cuenta_activada') {
@@ -36,6 +39,7 @@ class LoginController
 
     public function login()
     {
+        //PIDE AL MODELO QUE AUTENTIFIQUE
         $usuario = $this->model->autenticar(Request::post('usuario'), Request::post('password'));
 
         if ($usuario === null || $usuario === 'no autorizado') {
