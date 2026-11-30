@@ -19,14 +19,13 @@ class AdministradorController
         $this->pdfReportGenerator = $pdfReportGenerator;
     }
 
-    // Muestra la pantalla del panel
+    // Muestra la pantalla del panel. No lleva datos: los números y gráficos los pide la propia página con JavaScript.
     public function show()
     {
 
         $this->render->renderiza('administrador/inicio');
     }
 
-    // Devuelve todos los datos del panel en JSON (la vista los pide con fetch)
     // Devuelve todos los datos del panel en JSON (la vista los pide con fetch)
     public function datos()
     {

@@ -18,13 +18,13 @@ class ReporteController
     // Pantalla: el reporte en HTML
     public function ranking()
     {
-        $this->render->renderiza('reporteRanking', $this->armarDatos(false));
+        $this->render->renderiza('administrador/reporteRanking', $this->armarDatos(false));
     }
 
     // El mismo reporte, convertido a PDF
     public function rankingPdf()
     {
-        $html = $this->render->render('reporteRanking', $this->armarDatos(true));
+        $html = $this->render->render('administrador/reporteRanking', $this->armarDatos(true));
 
         $this->pdfReportGenerator->renderPdf($html, 'ranking.pdf');
         exit(); // obligatorio: después del PDF no puede salir nada más
