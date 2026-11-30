@@ -144,7 +144,7 @@ class PerfilController {
         $extension = strtolower(pathinfo($foto['name'], PATHINFO_EXTENSION));
         $permitidas = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 
-        if (!in_array($extension, $permitidas) || $foto['size'] > 5 * 1024 * 1024) {
+        if (!in_array($extension, $permitidas) || $foto['size'] > 2 * 1024 * 1024) {
             Redirect::to(BASE_URL . '/perfil/show');
         }
 
