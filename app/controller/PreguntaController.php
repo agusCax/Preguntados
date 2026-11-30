@@ -6,18 +6,14 @@ use Redirect;
 use app\enum\Rol;
 use app\enum\MotivoReporte;
 use app\enum\ResultadoPartida;
+use app\model\PreguntaModel;
 
 class PreguntaController
 {
     private $render;
     private $preguntaModel;
-    private const MAX_PREGUNTAS_POR_PARTIDA = 50;
-    private const PREGUNTAS_POR_ETAPA = 10;
 
-    private const SEGUNDOS_POR_PREGUNTA = 30;
-
-    // Cuántas respuestas correctas hacen falta para ganar el bono
-    private const CORRECTAS_PARA_BONO = 5;
+    // Las reglas del juego (máximo de preguntas, etapas, bono y tiempo) están en PreguntaModel
 
     private const MAX_DESCRIPCION_REPORTE = 500;
 
@@ -76,8 +72,8 @@ class PreguntaController
             $_SESSION['inicio_pregunta'] = time(); //HORA (ES UN NÚMERO GRANDE)
         }
 
-        $segundos_usados = time() - $_SESSION['inicio_pregunta'];
-        $segundos_restantes = max(0, self::SEGUNDOS_POR_PREGUNTA - $segundos_usados);
+        // El modelo calcula cuántos segundos le quedan
+        $segundos_restantes = $this->preguntaModel->calcularSegundosRestantes($_SESSION['inicio_pregunta']);
 
         // Si el tiempo ya se agotó (ej: recargó la página tarde), se termina la partida
         if ($segundos_restantes <= 0) {
@@ -110,7 +106,7 @@ class PreguntaController
             'categoria_icono'    => $pregunta['icono'] ?? '❓',
             'categoria_nombre'   => $pregunta['categoria'] ?? 'General',
             'puntaje'            => $_SESSION['puntaje'] ?? 0,
-            'segundos_totales'   => self::SEGUNDOS_POR_PREGUNTA,
+            'segundos_totales'   => PreguntaModel::SEGUNDOS_POR_PREGUNTA,
             'segundos_restantes' => $segundos_restantes,
             'pregunta_id'        => $pregunta['id'],
             'pregunta_texto'     => $pregunta['texto'],
@@ -118,8 +114,8 @@ class PreguntaController
             'sonido'             => $sonido,
             'efecto'             => $efecto,
             'racha'              => $racha,
-            'racha_total'        => self::CORRECTAS_PARA_BONO,
-            'racha_porcentaje'   => $racha * 100 / self::CORRECTAS_PARA_BONO
+            'racha_total'        => PreguntaModel::CORRECTAS_PARA_BONO,
+            'racha_porcentaje'   => $racha * 100 / PreguntaModel::CORRECTAS_PARA_BONO
         ];
 
         $this->render->renderiza("pregunta", $datos, false);
@@ -139,8 +135,7 @@ class PreguntaController
         $idPregunta = $_POST['pregunta_id'] ?? null;
         $idRespuesta = $_POST['respuesta_id'] ?? null;
         $tiempoAgotado = ($_POST['tiempo_agotado'] ?? '0') === '1';
-        $segundosUsados = time() - ($_SESSION['inicio_pregunta'] ?? time());
-        $tiempoAgotado = $tiempoAgotado || $segundosUsados > self::SEGUNDOS_POR_PREGUNTA;
+        $tiempoAgotado = $tiempoAgotado || $this->preguntaModel->seAgotoElTiempo($_SESSION['inicio_pregunta'] ?? time());
 
         if (!$idPregunta) {
             Redirect::to(BASE_URL . '/pregunta/show');
@@ -161,38 +156,42 @@ class PreguntaController
         $esCorrecta = $this->preguntaModel->registrarRespuesta($idPartida, $idPregunta, $idRespuesta);
 
         if ($esCorrecta) {
-            $_SESSION['puntaje'] = ($_SESSION['puntaje'] ?? 0) + 1;
+            // El modelo aplica las reglas (punto, bono, máximo de preguntas y etapa) y devuelve los valores nuevos
+            $acierto = $this->preguntaModel->calcularAcierto(
+                $_SESSION['puntaje'] ?? 0,
+                $_SESSION['contadorCorrectas'] ?? 0,
+                $_SESSION['correctasPartida'] ?? 0
+            );
+
+            $_SESSION['puntaje'] = $acierto['puntaje'];
+            $_SESSION['contadorCorrectas'] = $acierto['contadorCorrectas'];
+            $_SESSION['correctasPartida'] = $acierto['correctasPartida'];
             $_SESSION['sonido'] = 'correcta';
             $_SESSION['efecto'] = ['clase' => 'correcta', 'texto' => '+1'];
-            $_SESSION['contadorCorrectas'] = ($_SESSION['contadorCorrectas'] ?? 0) + 1; //CONTADOR
 
-            //BONO
-            if ($_SESSION['contadorCorrectas'] === self::CORRECTAS_PARA_BONO) {
-                $_SESSION['puntaje'] += 5;
-                $_SESSION['contadorCorrectas'] = 0; //REINICIA
+            if ($acierto['hayBono']) {
                 $_SESSION['efecto'] = ['clase' => 'bono', 'texto' => '+6 ¡Bono!'];
             }
-            $_SESSION['correctasPartida'] = ($_SESSION['correctasPartida'] ?? 0) + 1;
 
             //SI SUPERA EL MAXIMO DE PREGUNTAS X PARTIDA, GANA
-            if ($_SESSION['correctasPartida'] >= self::MAX_PREGUNTAS_POR_PARTIDA) {
+            if ($acierto['ganoPartida']) {
                 $this->terminarPartida(
                     '¡Ganaste la partida!',
-                    'Respondiste ' . self::MAX_PREGUNTAS_POR_PARTIDA . ' preguntas correctamente.',
+                    'Respondiste ' . PreguntaModel::MAX_PREGUNTAS_POR_PARTIDA . ' preguntas correctamente.',
                     'ganada'
                 );
             }
 
-            // Si llega a un múltiplo de 10, activa el checkpoint (etapa)
-            if ($_SESSION['correctasPartida'] % self::PREGUNTAS_POR_ETAPA === 0) {
+            // Si completó una etapa (múltiplo de 10), activa el checkpoint
+            if ($acierto['llegoAEtapa']) {
                 $_SESSION['checkpoint'] = true;
             }
             Redirect::to(BASE_URL . '/pregunta/show');
         } else {
 
             //SINO, PIERDE PUNTOS DE PENALIZACION, SIN BAJAR DE 0
-            $penalizacion = $this->penalizacionIncorrectas($idPregunta);
-            $_SESSION['puntaje'] = max(0, ($_SESSION['puntaje'] ?? 0) - $penalizacion);
+            $penalizacion = $this->preguntaModel->penalizacionIncorrectas($idPregunta);
+            $_SESSION['puntaje'] = $this->preguntaModel->restarPenalizacion($_SESSION['puntaje'] ?? 0, $penalizacion);
 
             // Mensaje que explica por qué se perdieron puntos
             $dificultad = $this->preguntaModel->obtenerDificultadPregunta($idPregunta);
@@ -210,19 +209,6 @@ class PreguntaController
         }
         exit();
     }
-
-    // Cuántos puntos resta fallar una pregunta, según su dificultad
-    private function penalizacionIncorrectas($idPregunta)
-    {
-        $dificultad = $this->preguntaModel->obtenerDificultadPregunta($idPregunta);
-
-        return match ($dificultad) {
-            'Facil'   => 3,
-            'Regular' => 2,
-            'Dificil' => 1,
-        };
-    }
-
 
     private function terminarPartida($titulo, $mensaje, $tipoResultado, $mensajePenalizacion = '')
     {

@@ -7,6 +7,15 @@ class PreguntaModel
 {
     private $database;
 
+    // ----- Reglas del juego (lógica de negocio) -----
+    public const MAX_PREGUNTAS_POR_PARTIDA = 50;
+    public const PREGUNTAS_POR_ETAPA = 10;
+
+    public const SEGUNDOS_POR_PREGUNTA = 30;
+
+    // Cuántas respuestas correctas hacen falta para ganar el bono
+    public const CORRECTAS_PARA_BONO = 5;
+
     public function __construct($database)
     {
         $this->database = $database;
@@ -378,5 +387,69 @@ class PreguntaModel
 
         // SE APRUEBA EN EL EDITOR
         return $idPregunta;
+    }
+
+    // ----- REGLAS DEL JUEGO: el controlador solo guarda el resultado en la sesión -----
+
+    // Segundos que le quedan al jugador para responder (nunca baja de 0)
+    public function calcularSegundosRestantes($inicioPregunta)
+    {
+        $segundosUsados = time() - $inicioPregunta;
+
+        return max(0, self::SEGUNDOS_POR_PREGUNTA - $segundosUsados);
+    }
+
+    // true si el jugador tardó más de 30 segundos en responder
+    public function seAgotoElTiempo($inicioPregunta)
+    {
+        $segundosUsados = time() - $inicioPregunta;
+
+        return $segundosUsados > self::SEGUNDOS_POR_PREGUNTA;
+    }
+
+    // Acierto: suma 1 punto, y cada 5 correctas seguidas suma 5 más (bono).
+    // Devuelve los valores nuevos y tres avisos: si hubo bono, si ganó la partida y si completó una etapa.
+    public function calcularAcierto($puntaje, $contadorCorrectas, $correctasPartida)
+    {
+        $puntaje = $puntaje + 1;
+        $contadorCorrectas = $contadorCorrectas + 1; //CONTADOR
+
+        //BONO
+        $hayBono = $contadorCorrectas === self::CORRECTAS_PARA_BONO;
+        if ($hayBono) {
+            $puntaje = $puntaje + 5;
+            $contadorCorrectas = 0; //REINICIA
+        }
+
+        $correctasPartida = $correctasPartida + 1;
+
+        return [
+            'puntaje'           => $puntaje,
+            'contadorCorrectas' => $contadorCorrectas,
+            'correctasPartida'  => $correctasPartida,
+            'hayBono'           => $hayBono,
+            //SI SUPERA EL MAXIMO DE PREGUNTAS X PARTIDA, GANA
+            'ganoPartida'       => $correctasPartida >= self::MAX_PREGUNTAS_POR_PARTIDA,
+            // Si llega a un múltiplo de 10, completa una etapa (checkpoint)
+            'llegoAEtapa'       => $correctasPartida % self::PREGUNTAS_POR_ETAPA === 0,
+        ];
+    }
+
+    // Cuántos puntos resta fallar una pregunta, según su dificultad
+    public function penalizacionIncorrectas($idPregunta)
+    {
+        $dificultad = $this->obtenerDificultadPregunta($idPregunta);
+
+        return match ($dificultad) {
+            'Facil'   => 3,
+            'Regular' => 2,
+            'Dificil' => 1,
+        };
+    }
+
+    // Resta la penalización al puntaje, sin bajar de 0
+    public function restarPenalizacion($puntaje, $penalizacion)
+    {
+        return max(0, $puntaje - $penalizacion);
     }
 }
