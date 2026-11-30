@@ -29,7 +29,8 @@ class RegistroController
 
     public function show()
     {
-        //$codigo = Request::get('registro_error');
+        // muestra el formulario. Si en la URL vino registro_error, muestra el
+        //mensaje correspondiente
         $codigo = $_GET['registro_error'] ?? null;
         $data["error"] = $codigo !== null ? $this->mensajeError($codigo) : "";
 
@@ -42,8 +43,11 @@ class RegistroController
 
     public function registrar()
     {
+        //Se ejecuta al enviar el formulario
+
         $password = Request::post('password');
 
+        //VALIDACIONES
         $this->validarContraseniaVacia($password);
 
         $this->validarLongitudContrasenia($password);
@@ -60,9 +64,11 @@ class RegistroController
 
         $this->validarSubidaDeFoto($foto);
 
+        //GENERA UN TOKEN ALEATORIO PARA ACTIVAR LA CUENTA
         $token= md5(uniqid(rand(), true));
 
 
+        //Arma un array con todos los datos
         $datos = [
             'nombre_usuario' => Request::post('nombre_usuario'),
             'password' => $password,
@@ -82,8 +88,10 @@ class RegistroController
         ];
 
         try {
+            //Le pide al modelo que los guarde
             $registroExitoso = $this->model->registrar($datos);
 
+            //SI SE GUARDÓ, ARMA EL CUERPO DEL MAIL CON EL ENLACE
             if ($registroExitoso === 1){
                 $link = APP_URL . BASE_URL . "/registro/validarCuenta?token=" . $token;
                 $cuerpo = "
@@ -143,8 +151,10 @@ class RegistroController
 </body>
 </html>";
 
+                //ENVÍA EL TOKEN AL MAIL
                 $this->mailer->enviarMail($datos['email'] ,"Activa tu cuenta de Cerebrito", $cuerpo);
 
+                //MANDA AL LOGIN REVISA TU MAIL
                 Redirect::to(BASE_URL . '/login/show?activacion=revisa_tu_mail');
             }
         } catch (PDOException $e) {
@@ -156,6 +166,7 @@ class RegistroController
             Redirect::to(BASE_URL . '/registro/show?registro_error=' . $codigo);
         }
 
+        //BORRA LA FOTO SI ALGO FALLÓ
         if ($registroExitoso !== 1) {
             $this->borrarFoto($foto);
             Redirect::to(BASE_URL . '/registro/show?registro_error=1');
@@ -166,9 +177,12 @@ class RegistroController
 
     public function validarCuenta()
     {
+        //SE ABRE DESDE EL ENLACE DEL MAIL
+
         $token = Request::get('token');
 
         if ($token) {
+            //LEE EL TOKEN Y PIDE AL MODELO QUE ACTIVE AL USUARIO
             $this->model->activarUsuario($token);
             Redirect::to(BASE_URL . '/login/show?activacion=cuenta_activada');
         } else {
@@ -198,12 +212,14 @@ class RegistroController
     // Devuelve la ruta relativa guardada, null si no se subió foto, o false si la foto no es válida
     private function guardarFoto()
     {
+        //REVISA QUE HAYA FOTO Y NO HAYA ERROR
         if (!isset($_FILES['foto_perfil']) || $_FILES['foto_perfil']['error'] === UPLOAD_ERR_NO_FILE) {
             return null;
         }
 
         $archivo = $_FILES['foto_perfil'];
 
+        //VALIDA EL TAMAÑO DE LA FOTO
         if ($archivo['error'] !== UPLOAD_ERR_OK || $archivo['size'] > self::FOTO_MAX_BYTES) {
             return false;
         }
